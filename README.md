@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/mcp-opa-authz.png" width="96" alt="mcp-opa-authz">
+
 # mcp-opa-authz
 
 [![ci](https://github.com/dyokto/mcp-opa-authz/actions/workflows/ci.yml/badge.svg)](https://github.com/dyokto/mcp-opa-authz/actions/workflows/ci.yml)
