@@ -53,4 +53,4 @@ Keep stdin open until the reply arrives: when stdin closes, the server cancels c
 
 ## Against a real PDP
 
-The same question, asked of the PDP that actually governs a system, needs `AUTHZEN_PDP_URL` set and uses `authzen_evaluate`. [`opa-authzen-plugin`](https://github.com/kanywst/opa-authzen-plugin) serves these same policies over the AuthZEN API if you want to compare the two answers directly — which is the point of having both tools in one server.
+The same question, asked of the PDP that actually governs a system, needs `AUTHZEN_PDP_URL` set and uses `authzen_evaluate`. [`opa-authzen-plugin`](https://github.com/dyokto/opa-authzen-plugin) serves these same policies over the AuthZEN API if you want to compare the two answers directly — which is the point of having both tools in one server.
