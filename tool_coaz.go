@@ -1,0 +1,254 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/mark3labs/mcp-go/server"
+)
+
+// coazOutput is the structured result of coaz_map.
+type coazOutput struct {
+	// Method is the MCP method the request was mapped for.
+	Method string `json:"method"`
+	// PassThrough means the binding allows the method without a PDP call.
+	PassThrough bool `json:"pass_through"`
+	// MappingSource is "declared" or "default".
+	MappingSource string `json:"mapping_source,omitempty"`
+	// API is the AuthZEN API the request is for: "access_evaluation" or
+	// "access_evaluations".
+	API string `json:"api,omitempty"`
+	// Request is the AuthZEN request body a PEP would send.
+	Request json.RawMessage `json:"request,omitempty"`
+	// Warnings are what a PEP SHOULD warn about.
+	Warnings []string `json:"warnings,omitempty"`
+	// Decision is present when a decision was reached: by the binding itself
+	// (an unknown method is denied) or, with evaluate, by the PDP. True only
+	// when every decision in the request is a permit.
+	Decision *bool `json:"decision,omitempty"`
+	// Reason explains a decision the binding reached without the PDP.
+	Reason string `json:"reason,omitempty"`
+	// Decisions are the PDP's per-entry answers for an evaluations request.
+	Decisions []batchDecision `json:"decisions,omitempty"`
+	PDPURL    string          `json:"pdp_url,omitempty"`
+	RequestID string          `json:"request_id,omitempty"`
+}
+
+func registerCOAZTool(s *server.MCPServer, client *pdpClient) {
+	s.AddTool(
+		mcp.NewTool("coaz_map",
+			mcp.WithDescription(
+				"Build the AuthZEN request that a COAZ-MCP enforcement point (OpenID "+
+					"AuthZEN COAZ binding for MCP, Draft 1) would send for one MCP request: "+
+					"the tool's declared x-authzen-mapping if it has one, the binding's "+
+					"default mapping otherwise. Use it to check what a mapping produces "+
+					"before deploying it, or, with evaluate, to get the PDP's answer for it. "+
+					"Token claims are used as given; this tool does not verify a token."),
+			mcp.WithTitleAnnotation("Map an MCP request to AuthZEN (COAZ-MCP)"),
+			mcp.WithReadOnlyHintAnnotation(true),
+			mcp.WithDestructiveHintAnnotation(false),
+			mcp.WithIdempotentHintAnnotation(true),
+			mcp.WithOpenWorldHintAnnotation(true),
+			withOutputSchema[coazOutput](),
+			mcp.WithString("method",
+				mcp.Description("JSON-RPC method of the MCP request. Defaults to tools/call."),
+			),
+			mcp.WithString("params",
+				mcp.Description(`JSON object: the request's params. For tools/call, `+
+					`{"name":"get_customer","arguments":{"id":"cust-12345"}}`),
+			),
+			mcp.WithString("token",
+				mcp.Required(),
+				mcp.Description(`JSON object of the access token's decoded claims. Example: `+
+					`{"sub":"alice@example.com","client_id":"agent-app","aud":"https://mcp.example.com"}`),
+			),
+			mcp.WithString("input_schema",
+				mcp.Description("JSON object: the tool's inputSchema from tools/list. Its "+
+					coazMappingKey+", if any, is the declared mapping. Do not pass with mapping."),
+			),
+			mcp.WithString("mapping",
+				mcp.Description("JSON object: a declared mapping on its own, the value of "+
+					coazMappingKey+". Do not pass with input_schema."),
+			),
+			mcp.WithString("subject_claim",
+				mcp.Description("Claim that carries the subject identity, when it is not sub "+
+					"(an on-behalf-of claim). Defaults to sub."),
+			),
+			mcp.WithString("resource_id",
+				mcp.Description("This MCP server's resource identifier. Used for server-scoped "+
+					"methods in place of the aud claim; needed when aud lists several audiences."),
+			),
+			mcp.WithBoolean("evaluate",
+				mcp.Description("Send the request to the PDP and return its decision. "+
+					"Default false: only build the request."),
+			),
+			mcp.WithString("pdp_url",
+				mcp.Description("With evaluate, override the endpoint, as for authzen_evaluate "+
+					"(or authzen_evaluate_batch when the mapping uses the evaluations envelope)."),
+			),
+		),
+		func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return coazMap(ctx, req, client)
+		},
+	)
+}
+
+func coazMap(ctx context.Context, req mcp.CallToolRequest, client *pdpClient) (*mcp.CallToolResult, error) {
+	in, err := readCOAZArgs(req, client.cfg)
+	if err != nil {
+		return toolErrorf("%v", err), nil
+	}
+
+	res, err := resolveCOAZ(ctx, in)
+	if err != nil {
+		return toolErrorf("%v", err), nil
+	}
+
+	out := coazOutput{Method: in.Method, PassThrough: res.PassThrough, Warnings: res.Warnings}
+	if res.Deny != "" {
+		deny := false
+		out.Decision, out.Reason = &deny, res.Deny
+		return structuredResult(out)
+	}
+	if res.PassThrough {
+		return structuredResult(out)
+	}
+	out.MappingSource = res.Source
+	out.Request = res.Request
+	if res.Envelope == coazEvaluation {
+		out.API = "access_evaluation"
+	} else {
+		out.API = "access_evaluations"
+	}
+
+	if !req.GetBool("evaluate", false) {
+		return structuredResult(out)
+	}
+	if res.Envelope == coazEvaluation {
+		err = coazEvaluateOne(ctx, req, client, res, &out)
+	} else {
+		err = coazEvaluateMany(ctx, req, client, res, &out)
+	}
+	if err != nil {
+		return toolErrorf("%v", err), nil
+	}
+	return structuredResult(out)
+}
+
+func coazEvaluateOne(ctx context.Context, req mcp.CallToolRequest, client *pdpClient, res coazResult, out *coazOutput) error {
+	endpoint, err := client.resolveEndpoint(req.GetString("pdp_url", ""))
+	if err != nil {
+		return err
+	}
+	var decoded evaluationResponse
+	requestID, err := client.postJSON(ctx, endpoint, res.Request, &decoded)
+	out.PDPURL, out.RequestID = endpoint, requestID
+	if err != nil {
+		return err
+	}
+	if decoded.Decision == nil {
+		return fmt.Errorf("PDP response has no `decision` member, which AuthZEN 1.0 requires; "+
+			"endpoint %s, request id %s", endpoint, requestID)
+	}
+	out.Decision = decoded.Decision
+	return nil
+}
+
+// coazEvaluateMany sends an evaluations request. §Mapping Envelopes: the
+// message is allowed only if every decision is a permit, so every entry has to
+// be answered; the default execute_all semantic is what is asked for.
+func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpClient, res coazResult, out *coazOutput) error {
+	endpoint := req.GetString("pdp_url", "")
+	if endpoint == "" {
+		var err error
+		endpoint, _, err = client.advertisedOrDefault(ctx, "access_evaluations_endpoint", pathEvaluations,
+			func(m *pdpMetadata) string { return m.AccessEvaluationsEndpoint }, nil)
+		if err != nil {
+			return err
+		}
+	}
+	if err := validatePDPURL(endpoint); err != nil {
+		return err
+	}
+	var decoded evaluationsResponse
+	requestID, err := client.postJSON(ctx, endpoint, res.Request, &decoded)
+	out.PDPURL, out.RequestID = endpoint, requestID
+	if err != nil {
+		return err
+	}
+	if len(decoded.Evaluations) != res.Entries {
+		return fmt.Errorf("PDP returned %d decisions for %d evaluations; COAZ-MCP needs every one. "+
+			"Endpoint %s, request id %s", len(decoded.Evaluations), res.Entries, endpoint, requestID)
+	}
+	all := true
+	for i, e := range decoded.Evaluations {
+		if e.Decision == nil {
+			return fmt.Errorf("evaluation %d in the PDP response has no `decision` member, which "+
+				"AuthZEN 1.0 requires. Endpoint %s, request id %s", i, endpoint, requestID)
+		}
+		all = all && *e.Decision
+		out.Decisions = append(out.Decisions, batchDecision{Index: i, Decision: *e.Decision, Context: e.Context})
+	}
+	out.Decision = &all
+	return nil
+}
+
+// readCOAZArgs reads the tool's arguments into a coazInput.
+func readCOAZArgs(req mcp.CallToolRequest, cfg *config) (coazInput, error) {
+	in := coazInput{
+		Method:       req.GetString("method", "tools/call"),
+		SubjectClaim: req.GetString("subject_claim", ""),
+		ResourceID:   req.GetString("resource_id", ""),
+	}
+	if in.Method == "" {
+		in.Method = "tools/call"
+	}
+
+	var token map[string]any
+	ok, err := optionalJSON(req, "token", cfg.MaxArgBytes, &token)
+	if err != nil {
+		return in, err
+	}
+	if !ok {
+		return in, fmt.Errorf("missing required argument %q", "token")
+	}
+	if token == nil {
+		return in, fmt.Errorf("argument %q must be a JSON object of claims", "token")
+	}
+	in.Token = token
+
+	if _, err := optionalJSON(req, "params", cfg.MaxArgBytes, &in.Params); err != nil {
+		return in, err
+	}
+
+	mapping, err := jsonObjectArg(req, "mapping", cfg.MaxArgBytes, false)
+	if err != nil {
+		return in, err
+	}
+	schema, err := jsonObjectArg(req, "input_schema", cfg.MaxArgBytes, false)
+	if err != nil {
+		return in, err
+	}
+	switch {
+	case mapping != nil && schema != nil:
+		return in, fmt.Errorf("pass either mapping or input_schema, not both")
+	case mapping != nil:
+		in.Mapping = mapping
+	case schema != nil:
+		var s map[string]json.RawMessage
+		if err := json.Unmarshal(schema, &s); err != nil {
+			return in, fmt.Errorf("argument %q: %w", "input_schema", err)
+		}
+		// No x-authzen-mapping means the default mapping applies
+		// (§Declaring a Mapping).
+		if m, has := s[coazMappingKey]; has {
+			if _, err := asJSONObject(m); err != nil {
+				return in, coazErrorf("%s: %v", coazMappingKey, err)
+			}
+			in.Mapping = m
+		}
+	}
+	return in, nil
+}

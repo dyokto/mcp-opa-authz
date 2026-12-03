@@ -36,6 +36,7 @@ claude mcp add opa-authz \
 | `authzen_evaluate_batch` | The same, over a list — which of these may the subject touch? | A reachable PDP |
 | `authzen_search` | "Who may…", "which resources may…", "what may…" — the PDP lists what is permitted. | A PDP with the Search APIs |
 | `authzen_discover` | "Which endpoints does this PDP offer?" | A reachable PDP |
+| `coaz_map` | "What request does a COAZ-MCP enforcement point send for this MCP call?" | Nothing external; a PDP with `evaluate` |
 
 Use `evaluate_policy` while authoring or debugging a policy you have the source of. Use `authzen_evaluate` when the decision has to come from production, not from a policy pasted into the chat. The server's MCP instructions tell the model the same thing, so it usually picks correctly on its own.
 
@@ -161,6 +162,31 @@ The AuthZEN Search APIs. `search` picks which entity is being listed; that entit
 
 Fetches `/.well-known/authzen-configuration` from a PDP root. `pdp_url` may be a root or an evaluation endpoint — the known AuthZEN path suffix is stripped. For a PDP mounted under a prefix, the well-known string goes between the host and the prefix, as RFC 8615 and the specification place it (`https://gw.example.com/.well-known/authzen-configuration/pdp`); the older appended form (`…/pdp/.well-known/authzen-configuration`) is tried if that 404s. A document whose `policy_decision_point` is not the root it was fetched from is rejected, as the specification requires.
 
+### `coaz_map`
+
+Builds the AuthZEN request a [COAZ-MCP](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html) enforcement point would send for one MCP request (COAZ-MCP Draft 1, 2026-02-13, openid/authzen at `0139b69`). Pass the tool's `inputSchema` as `input_schema` (or its `x-authzen-mapping` alone as `mapping`), the call's `params`, and the access token's decoded claims as `token`. A tool with no `x-authzen-mapping` gets the binding's default `tools/call` mapping; other methods get their default mapping via `method`. `$`-prefixed values are evaluated as CEL against `params` and `token`.
+
+The result says which mapping applied, which API the request is for (`access_evaluation` or `access_evaluations`), and the request itself. With `evaluate: true` it is sent to the PDP, and `decision` is true only if every decision is a permit. `ping` and notifications come back as `pass_through`; a method with no mapping comes back denied without a PDP call, as the binding requires.
+
+What it checks, as the binding requires of a PEP:
+
+- `subject.id` is the subject-identity claim (`sub`, or `subject_claim` for an on-behalf-of claim). Omitted, it is supplied from the token. Taken from anywhere else, the result carries a warning.
+- An `evaluations` entry may not carry its own `subject`.
+- A mapping with anything but exactly one envelope, an expression that fails, or a required member that resolves to nothing is a `COAZ mapping error`.
+- Server-scoped methods resolve `aud` to one server; pass `resource_id` when `aud` lists several.
+
+The token is not verified here; its claims are used as given. CEL work per expression is bounded by a cost limit.
+
+Deviation: the draft's default mapping for `completion/complete` writes `$params.ref.name` inside a CEL expression, which does not parse. This server uses `params.ref.name` and `params.ref.uri` there.
+
+```json
+{
+  "params": "{\"name\":\"get_customer\",\"arguments\":{\"id\":\"cust-12345\"}}",
+  "token": "{\"sub\":\"alice@example.com\",\"client_id\":\"agent-app\"}",
+  "input_schema": "{\"type\":\"object\",\"x-authzen-mapping\":{\"evaluation\":{\"subject\":{\"type\":\"identity\",\"id\":\"$token.sub\"},\"action\":{\"name\":\"get_customer\"},\"resource\":{\"type\":\"customer\",\"id\":\"$params.arguments.id\"}}}}"
+}
+```
+
 ## Standards conformance
 
 Implements [Authorization API 1.0](https://openid.net/specs/authorization-api-1_0.html), approved as an OpenID **Final Specification** in January 2026:
@@ -173,8 +199,7 @@ Implements [Authorization API 1.0](https://openid.net/specs/authorization-api-1_
 | Subject / Action / Resource information model | Required members validated before the request is sent |
 | `X-Request-ID` correlation (§Request Identification) | Sent on every call and returned in the result; a response echoing a different identifier is rejected |
 | Search APIs (subject / resource / action, with pagination) | `authzen_search` |
-
-Related work worth knowing about: the AuthZEN working group's [COAZ profile](https://github.com/openid/authzen/blob/main/profiles/authzen-coaz-mcp-binding-1_0.md) binds AuthZEN to MCP tool calls themselves, so a gateway can authorize `tools/call` with an `x-authzen-mapping` declared in a tool's `inputSchema`. That is the enforcement side of the same problem — this server is the *inspection* side, and the two compose.
+| [COAZ-MCP](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html) Draft 1: declared and default mappings | `coaz_map` (builds and optionally evaluates the request; does not enforce) |
 
 ## Configuration
 
@@ -260,6 +285,8 @@ opa_capabilities.go   the Rego sandbox
 authzen.go            AuthZEN 1.0 wire types and PDP client
 tool_authzen.go       authzen_evaluate, _batch, _discover
 tool_authzen_search.go  authzen_search
+coaz.go               COAZ-MCP mappings and CEL evaluation
+tool_coaz.go          coaz_map
 scripts/smoke.sh      end-to-end MCP session
 ```
 

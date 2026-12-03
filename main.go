@@ -9,6 +9,8 @@
 //	authzen_search          Ask that PDP which subjects, resources or actions
 //	                        are permitted.
 //	authzen_discover        Read a PDP's AuthZEN metadata document.
+//	coaz_map                Build the AuthZEN request a COAZ-MCP enforcement
+//	                        point would send for an MCP request.
 //
 // Use evaluate_policy while authoring or debugging a policy whose source you
 // have; use the authzen_* tools when the decision has to come from the PDP that
@@ -48,6 +50,9 @@ Tools exposed:
   authzen_search          Ask an AuthZEN 1.0 PDP which subjects, resources or
                           actions are permitted.
   authzen_discover        Read a PDP's /.well-known/authzen-configuration.
+  coaz_map                Build the AuthZEN request a COAZ-MCP enforcement
+                          point would send for an MCP request, and optionally
+                          ask the PDP for its decision.
 
 Configuration (environment):
   AUTHZEN_PDP_URL                 Default Access Evaluation endpoint, e.g.
@@ -132,6 +137,7 @@ func newServer(cfg *config) *server.MCPServer {
 	client := newPDPClient(cfg)
 	registerOPATool(s, cfg)
 	registerAuthZENTools(s, client)
+	registerCOAZTool(s, client)
 
 	return s
 }
@@ -155,6 +161,8 @@ Pick the tool by where the authoritative answer lives:
   not known; when they are, authzen_evaluate_batch checks them directly.
 - authzen_discover — a PDP's URL is known but its endpoints are not, or whether
   it offers the search endpoints.
+- coaz_map — an MCP tool declares an x-authzen-mapping (OpenID COAZ-MCP), or
+  the question is what request an enforcement point sends for an MCP call.
 
 A decision of false is a deny, and is a successful call. A tool error means no
 decision was obtained; never report one as the other. Likewise an empty search

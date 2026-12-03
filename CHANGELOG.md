@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **`coaz_map`**, for the OpenID AuthZEN [COAZ-MCP binding](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html) (Draft 1). Given an MCP request, the token's claims and a tool's `x-authzen-mapping` (or none, for the default mapping), it builds the AuthZEN request a COAZ enforcement point would send, and with `evaluate` asks the PDP. Adds `cel.dev/cel-go`: the binding's expressions are CEL, and a conforming implementation has to evaluate them.
+
 ### Changed
 
 - **Relicensed from MIT to Apache-2.0.** Releases up to v0.7.0 remain under MIT. A `NOTICE` file now ships in the release archives.

@@ -24,6 +24,7 @@ func TestNewServer_RegistersEveryTool(t *testing.T) {
 		"authzen_evaluate_batch",
 		"authzen_discover",
 		"authzen_search",
+		"coaz_map",
 	}
 	for _, name := range want {
 		if _, ok := tools[name]; !ok {
@@ -48,6 +49,7 @@ func TestNewServer_ToolAnnotations(t *testing.T) {
 		"authzen_evaluate_batch": true,
 		"authzen_discover":       true,
 		"authzen_search":         true,
+		"coaz_map":               true,
 	}
 
 	for name, wantOpen := range openWorld {
