@@ -101,7 +101,9 @@ func coazMap(ctx context.Context, req mcp.CallToolRequest, client *pdpClient) (*
 		return toolErrorf("%v", err), nil
 	}
 
-	res, err := resolveCOAZ(ctx, in)
+	evalCtx, cancel := context.WithTimeout(ctx, client.cfg.RegoTimeout)
+	res, err := resolveCOAZ(evalCtx, in)
+	cancel()
 	if err != nil {
 		return toolErrorf("%v", err), nil
 	}

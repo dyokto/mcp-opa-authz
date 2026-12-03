@@ -548,6 +548,10 @@ func (e *coazEvaluator) resolve(ctx context.Context, v any) (value any, present 
 }
 
 func (e *coazEvaluator) eval(ctx context.Context, expr string) (value any, present bool, err error) {
+	// ContextEval only checks ctx inside comprehensions, so check it per expression too.
+	if err := ctx.Err(); err != nil {
+		return nil, false, coazErrorf("expression '$%s' not evaluated: %v", expr, err)
+	}
 	ast, iss := e.env.Compile(expr)
 	if iss.Err() != nil {
 		return nil, false, coazErrorf("expression '$%s' does not compile: %v", expr, iss.Err())

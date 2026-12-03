@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 )
@@ -407,6 +408,14 @@ func TestCOAZ_MappedRequestIsBounded(t *testing.T) {
 	requireToolError(t, callCOAZ(t, newPDPClient(cfg), map[string]any{
 		"params": `{"name":"get","arguments":{"id":"` + id + `"}}`, "token": coazToken, "mapping": mapping,
 	}), "over the 400 byte limit")
+}
+
+func TestCOAZ_MappingEvaluationHasADeadline(t *testing.T) {
+	cfg := testConfig()
+	cfg.RegoTimeout = time.Nanosecond
+	requireToolError(t, callCOAZ(t, newPDPClient(cfg), map[string]any{
+		"params": coazGetCustomerParams, "token": coazToken, "input_schema": coazGetCustomerSchema,
+	}), "")
 }
 
 // A mapping with deny_on_first_deny gets a short list ending in a deny.

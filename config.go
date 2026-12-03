@@ -51,7 +51,8 @@ type config struct {
 	PDPTimeout time.Duration
 	// PDPMaxBytes bounds how much of a PDP response is read into memory.
 	PDPMaxBytes int64
-	// RegoTimeout bounds a single in-process Rego evaluation.
+	// RegoTimeout bounds a single in-process Rego evaluation, and the CEL
+	// evaluation of one COAZ mapping.
 	RegoTimeout time.Duration
 	// MaxArgBytes bounds the size of a single structured argument.
 	MaxArgBytes int
