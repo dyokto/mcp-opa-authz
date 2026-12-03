@@ -410,6 +410,19 @@ func TestCOAZ_MappedRequestIsBounded(t *testing.T) {
 	}), "over the 400 byte limit")
 }
 
+func TestCOAZ_MappingErrorIsBounded(t *testing.T) {
+	expr := "$" + strings.Repeat("a.", 5000) + "("
+	mapping := `{"evaluation":{"subject":{"type":"identity","id":"$token.sub"},"action":{"name":"get"},` +
+		`"resource":{"type":"doc","id":"` + expr + `"}}}`
+	res := callCOAZ(t, coazClient(), map[string]any{
+		"params": `{"name":"get","arguments":{}}`, "token": coazToken, "mapping": mapping,
+	})
+	requireToolError(t, res, "COAZ mapping error")
+	if n := len(res.Content[0].(mcp.TextContent).Text); n > 2*maxCOAZErrorLen {
+		t.Fatalf("error text is %d bytes", n)
+	}
+}
+
 func TestCOAZ_MappingEvaluationHasADeadline(t *testing.T) {
 	cfg := testConfig()
 	cfg.RegoTimeout = time.Nanosecond

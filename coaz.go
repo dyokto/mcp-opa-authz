@@ -48,8 +48,12 @@ const coazCostLimit = 100_000
 // one with JSON-RPC -32602 and never calls the PDP.
 var errCOAZMapping = errors.New("COAZ mapping error")
 
+// maxCOAZErrorLen bounds a mapping error echoed to the model: the mapping can
+// come from an untrusted inputSchema, and errors quote its expressions.
+const maxCOAZErrorLen = 1024
+
 func coazErrorf(format string, a ...any) error {
-	return fmt.Errorf("%w: %s", errCOAZMapping, fmt.Sprintf(format, a...))
+	return fmt.Errorf("%w: %s", errCOAZMapping, truncate(fmt.Sprintf(format, a...), maxCOAZErrorLen))
 }
 
 // coazInput is one MCP request as a PEP sees it.
