@@ -58,6 +58,22 @@ These are the invariants the tests exist to protect. Breaking one is not a refac
 
 Flat `package main`. One tool per `tool_*.go`, registered from `main.go`; shared machinery in `config.go`, `args.go`, `authzen.go`, `opa_capabilities.go`. Adding a tool means a new sibling file and one more `register…` call — not a package hierarchy.
 
+Flat on purpose. A single-binary MCP server does not need `cmd/`, `internal/` or `pkg/`.
+
+```text
+main.go               server bootstrap, CLI, tool registration
+config.go             environment, bounds, defaults
+args.go               tool argument decoding
+tool_opa.go           evaluate_policy
+opa_capabilities.go   the Rego sandbox
+authzen.go            AuthZEN 1.0 wire types and PDP client
+tool_authzen.go       authzen_evaluate, _batch, _discover
+tool_authzen_search.go  authzen_search
+coaz.go               COAZ-MCP mappings and CEL evaluation
+tool_coaz.go          coaz_map
+scripts/smoke.sh      end-to-end MCP session
+```
+
 ## Pull requests
 
 - One logical change per PR. Keep refactors separate from behaviour changes.
