@@ -6,6 +6,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/dyokto/mcp-opa-authz.svg)](https://pkg.go.dev/github.com/dyokto/mcp-opa-authz)
 [![Go Report Card](https://goreportcard.com/badge/github.com/dyokto/mcp-opa-authz)](https://goreportcard.com/report/github.com/dyokto/mcp-opa-authz)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+[![Glama](https://glama.ai/mcp/servers/dyokto/mcp-opa-authz/badges/score.svg)](https://glama.ai/mcp/servers/dyokto/mcp-opa-authz)
 
 **Stop letting your agent guess at authorization.** This is an [MCP](https://modelcontextprotocol.io) server that answers "is this allowed?" from real policy code — either Rego you hand it, or the [OpenID AuthZEN 1.0](https://openid.net/specs/authorization-api-1_0.html) PDP that actually governs your system.
 
