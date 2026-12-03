@@ -177,7 +177,7 @@ What it checks, as the binding requires of a PEP:
 
 The token is not verified here; its claims are used as given. CEL work per expression is bounded by a cost limit.
 
-Deviation: the draft's default mapping for `completion/complete` writes `$params.ref.name` inside a CEL expression, which does not parse. This server uses `params.ref.name` and `params.ref.uri` there.
+Deviation: the draft's default mapping for `completion/complete` writes `$params.ref.name` inside a CEL expression, which does not parse. This server uses `params.ref.name` and `params.ref.uri` there ([openid/authzen#816](https://github.com/openid/authzen/issues/816)).
 
 ```json
 {
