@@ -28,6 +28,8 @@ claude mcp add opa-authz \
   -- mcp-opa-authz
 ```
 
+The [quick start](docs/quickstart.md) installs it, connects an MCP client, and asks `evaluate_policy` for one denied and one allowed answer without a model. Docs site: <https://dyokto.github.io/mcp-opa-authz/>.
+
 ## Two layers, same question
 
 | Tool | Answers | Needs |
@@ -101,6 +103,7 @@ Then confirming against the PDP that actually runs:
 
 ## Documentation
 
+- [docs/quickstart.md](docs/quickstart.md): install, connect a client, then one denied and one allowed decision over stdio
 - [docs/tools.md](docs/tools.md): every tool's parameters and results
 - [docs/configuration.md](docs/configuration.md): environment variables and their defaults
 - [docs/running.md](docs/running.md): from source, in a container, and in Cursor and other MCP clients; PDPs it works with
