@@ -198,7 +198,7 @@ func TestCOAZ_UnknownMethodIsDenied(t *testing.T) {
 		if out.Decision == nil || *out.Decision {
 			t.Fatalf("%s: decision %v, want false", m, out.Decision)
 		}
-		if out.Reason == "" || out.Request != nil || out.PDPURL != "" {
+		if out.Reason == "" || out.Request != nil || out.PDPURL != "" || out.DecidedBy != "binding" {
 			t.Fatalf("%s: %+v, want a reason, no request and no PDP call", m, out)
 		}
 	}
@@ -407,7 +407,7 @@ func TestCOAZ_MappedRequestIsBounded(t *testing.T) {
 		`"resource":{"type":"doc","id":"$params.arguments.id + params.arguments.id + params.arguments.id + params.arguments.id + params.arguments.id"}}}`
 	requireToolError(t, callCOAZ(t, newPDPClient(cfg), map[string]any{
 		"params": `{"name":"get","arguments":{"id":"` + id + `"}}`, "token": coazToken, "mapping": mapping,
-	}), "over the 400 byte limit")
+	}), "more than MCP_MAX_ARG_BYTES")
 }
 
 func TestCOAZ_MappingErrorIsBounded(t *testing.T) {
@@ -441,18 +441,42 @@ func TestCOAZ_MappingEvaluationHasADeadline(t *testing.T) {
 
 // A mapping with deny_on_first_deny gets a short list ending in a deny.
 func TestCOAZ_EvaluateManyShortResponseEndingInDenyIsADeny(t *testing.T) {
+	mapping := strings.Replace(coazCopyObjectMapping, `"evaluations":[`,
+		`"options":{"evaluations_semantic":"deny_on_first_deny"},"evaluations":[`, 1)
 	pdp, _ := jsonPDP(t, map[string]any{"evaluations": []map[string]any{{"decision": false}}})
 	_, client := clientFor(pdp.URL, pathEvaluation)
 	out := structured[coazOutput](t, callCOAZ(t, client, map[string]any{
-		"params": coazCopyObjectParams, "token": coazToken, "mapping": coazCopyObjectMapping,
+		"params": coazCopyObjectParams, "token": coazToken, "mapping": mapping,
 		"evaluate": true, "pdp_url": pdp.URL + pathEvaluations,
 	}))
-	if out.Decision == nil || *out.Decision {
-		t.Fatalf("decision = %v, want false", out.Decision)
+	if out.Decision == nil || *out.Decision || out.DecidedBy != "pdp" {
+		t.Fatalf("decision = %v by %q, want false by pdp", out.Decision, out.DecidedBy)
 	}
 	if len(out.Decisions) != 1 || out.Decisions[0].Index != 0 || !out.Truncated {
 		t.Fatalf("decisions = %+v truncated = %v, want one at index 0, truncated", out.Decisions, out.Truncated)
 	}
+}
+
+// Without an early-exit semantic, a short list is a failure, even one ending in a deny.
+func TestCOAZ_EvaluateManyShortResponseWithoutEarlyExitIsAnError(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{"evaluations": []map[string]any{{"decision": false}}})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+	requireToolError(t, callCOAZ(t, client, map[string]any{
+		"params": coazCopyObjectParams, "token": coazToken, "mapping": coazCopyObjectMapping,
+		"evaluate": true, "pdp_url": pdp.URL + pathEvaluations,
+	}), "needs every one")
+}
+
+// List literals share references, so a cheap expression can stand for a large document.
+func TestCOAZ_ExpressionOutputIsBounded(t *testing.T) {
+	cfg := testConfig()
+	cfg.MaxArgBytes = 4096
+	list := "$[" + strings.TrimSuffix(strings.Repeat("params, ", 200), ", ") + "]"
+	mapping := `{"evaluation":{"subject":{"type":"identity","id":"$token.sub"},"action":{"name":"get"},` +
+		`"resource":{"type":"doc","id":"x","properties":{"copies":"` + list + `"}}}}`
+	requireToolError(t, callCOAZ(t, newPDPClient(cfg), map[string]any{
+		"params": `{"name":"get","arguments":{"id":"` + strings.Repeat("x", 1000) + `"}}`, "token": coazToken, "mapping": mapping,
+	}), "more than MCP_MAX_ARG_BYTES")
 }
 
 func TestCOAZ_EvaluateManyMissingEvaluationsIsAnError(t *testing.T) {

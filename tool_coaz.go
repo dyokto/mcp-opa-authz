@@ -28,6 +28,9 @@ type coazOutput struct {
 	// (an unknown method is denied) or, with evaluate, by the PDP. True only
 	// when every decision in the request is a permit.
 	Decision *bool `json:"decision,omitempty"`
+	// DecidedBy is "binding" when the binding denied without the PDP, and
+	// "pdp" when the decision came from the PDP.
+	DecidedBy string `json:"decided_by,omitempty"`
 	// Reason explains a decision the binding reached without the PDP.
 	Reason string `json:"reason,omitempty"`
 	// Decisions are the PDP's per-entry answers for an evaluations request.
@@ -114,7 +117,7 @@ func coazMap(ctx context.Context, req mcp.CallToolRequest, client *pdpClient) (*
 	out := coazOutput{Method: in.Method, PassThrough: res.PassThrough, Warnings: res.Warnings}
 	if res.Deny != "" {
 		deny := false
-		out.Decision, out.Reason = &deny, res.Deny
+		out.Decision, out.Reason, out.DecidedBy = &deny, res.Deny, "binding"
 		return structuredResult(out)
 	}
 	if res.PassThrough {
@@ -143,6 +146,7 @@ func coazMap(ctx context.Context, req mcp.CallToolRequest, client *pdpClient) (*
 	if err != nil {
 		return toolErrorf("%v", err), nil
 	}
+	out.DecidedBy = "pdp"
 	return structuredResult(out)
 }
 
@@ -165,10 +169,31 @@ func coazEvaluateOne(ctx context.Context, req mcp.CallToolRequest, client *pdpCl
 	return nil
 }
 
+// earlyDeny reports whether a short list is what deny_on_first_deny returns:
+// the request asked for that semantic, and the list is permits ending in the
+// first deny (AuthZEN 1.0 §Evaluations Semantics).
+func earlyDeny(request json.RawMessage, decisions []batchDecision) bool {
+	var body struct {
+		Options struct {
+			Semantic string `json:"evaluations_semantic"`
+		} `json:"options"`
+	}
+	if json.Unmarshal(request, &body) != nil || body.Options.Semantic != "deny_on_first_deny" || len(decisions) == 0 {
+		return false
+	}
+	last := len(decisions) - 1
+	for i, d := range decisions {
+		if d.Decision != (i != last) {
+			return false
+		}
+	}
+	return true
+}
+
 // coazEvaluateMany sends an evaluations request. §Mapping Envelopes: the
-// message is allowed only if every decision is a permit. A mapping may set an
-// early-exit evaluations_semantic, so a short list is read in order: a deny in
-// it is the answer, and a short list of permits is an error, not a permit.
+// message is allowed only if every decision is a permit. A short list is only
+// accepted as what deny_on_first_deny returns, and is then a deny; any other
+// short list is an error, not a decision.
 func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpClient, res coazResult, out *coazOutput) error {
 	endpoint := req.GetString("pdp_url", "")
 	if endpoint == "" {
@@ -205,10 +230,11 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 		all = all && *e.Decision
 		out.Decisions = append(out.Decisions, batchDecision{Index: i, Decision: *e.Decision, Context: e.Context})
 	}
-	if all && len(decoded.Evaluations) != res.Entries {
+	if n := len(decoded.Evaluations); n < res.Entries && !earlyDeny(res.Request, out.Decisions) {
 		out.Decisions = nil
-		return fmt.Errorf("PDP returned %d decisions for %d evaluations, all permits; COAZ-MCP needs every one. "+
-			"Endpoint %s, request id %s", len(decoded.Evaluations), res.Entries, endpoint, requestID)
+		return fmt.Errorf("PDP returned %d decisions for %d evaluations, and the list is not a "+
+			"deny_on_first_deny prefix ending in its first deny; COAZ-MCP needs every one. "+
+			"Endpoint %s, request id %s", n, res.Entries, endpoint, requestID)
 	}
 	out.Truncated = len(decoded.Evaluations) < res.Entries
 	out.Decision = &all
@@ -224,6 +250,7 @@ func readCOAZArgs(req mcp.CallToolRequest, cfg *config) (coazInput, error) {
 		Method:       req.GetString("method", "tools/call"),
 		SubjectClaim: req.GetString("subject_claim", ""),
 		ResourceID:   req.GetString("resource_id", ""),
+		MaxBytes:     cfg.MaxArgBytes,
 	}
 	if in.Method == "" {
 		in.Method = "tools/call"

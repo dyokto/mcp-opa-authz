@@ -14,6 +14,7 @@ import (
 	"cel.dev/cel-go/cel"
 	"cel.dev/cel-go/common/types"
 	"cel.dev/cel-go/common/types/ref"
+	"cel.dev/cel-go/common/types/traits"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -72,6 +73,9 @@ type coazInput struct {
 	// ResourceID is this server's own resource identifier, used in place of
 	// the aud claim for server-scoped default mappings (§Default Mappings).
 	ResourceID string
+	// MaxBytes bounds what the mapping's expressions may yield together;
+	// 0 means the MCP_MAX_ARG_BYTES default.
+	MaxBytes int
 }
 
 // coazResult is what a PEP does with the request.
@@ -189,7 +193,7 @@ func resolveCOAZ(ctx context.Context, in coazInput) (coazResult, error) {
 		return coazResult{}, err
 	}
 
-	ev, err := newCOAZEvaluator(in.Params, in.Token)
+	ev, err := newCOAZEvaluator(in.Params, in.Token, in.MaxBytes)
 	if err != nil {
 		return coazResult{}, err
 	}
@@ -491,9 +495,11 @@ var coazEnv = sync.OnceValues(func() (*cel.Env, error) {
 type coazEvaluator struct {
 	env  *cel.Env
 	vars map[string]any
+	// budget is what is left of the bytes all expressions together may yield.
+	budget int
 }
 
-func newCOAZEvaluator(params, token map[string]any) (*coazEvaluator, error) {
+func newCOAZEvaluator(params, token map[string]any, maxBytes int) (*coazEvaluator, error) {
 	env, err := coazEnv()
 	if err != nil {
 		return nil, fmt.Errorf("CEL environment: %w", err)
@@ -504,7 +510,10 @@ func newCOAZEvaluator(params, token map[string]any) (*coazEvaluator, error) {
 	if token == nil {
 		token = map[string]any{}
 	}
-	return &coazEvaluator{env: env, vars: map[string]any{"params": params, "token": token}}, nil
+	if maxBytes <= 0 {
+		maxBytes = defaultMaxArgBytes
+	}
+	return &coazEvaluator{env: env, vars: map[string]any{"params": params, "token": token}, budget: maxBytes}, nil
 }
 
 // resolve walks a template: a string starting with $ is a CEL expression, $$
@@ -574,11 +583,44 @@ func (e *coazEvaluator) eval(ctx context.Context, expr string) (value any, prese
 		}
 		out = opt.GetValue()
 	}
+	if !celSize(out, &e.budget) {
+		return nil, false, coazErrorf("the mapping's expressions yield more than MCP_MAX_ARG_BYTES, at '$%s'", expr)
+	}
 	raw, err := celToJSON(out)
 	if err != nil {
 		return nil, false, coazErrorf("expression '$%s' did not yield a JSON value: %v", expr, err)
 	}
 	return raw, true, nil
+}
+
+// celSize charges roughly the encoded size of v against budget, before
+// celToJSON copies it: list literals share references, so a cheap expression
+// can stand for a large document. It stops as soon as the budget runs out.
+func celSize(v ref.Val, budget *int) bool {
+	switch t := v.(type) {
+	case types.String:
+		*budget -= len(t) + 2
+	case types.Bytes:
+		*budget -= len(t)*4/3 + 2
+	case traits.Mapper:
+		*budget -= 2
+		for it := t.Iterator(); *budget >= 0 && it.HasNext() == types.True; {
+			k := it.Next()
+			if !celSize(k, budget) || !celSize(t.Get(k), budget) {
+				return false
+			}
+		}
+	case traits.Lister:
+		*budget -= 2
+		for it := t.Iterator(); *budget >= 0 && it.HasNext() == types.True; {
+			if !celSize(it.Next(), budget) {
+				return false
+			}
+		}
+	default:
+		*budget -= 16
+	}
+	return *budget >= 0
 }
 
 // celToJSON converts a CEL value to one JSON value (§Expressions and Literals:
