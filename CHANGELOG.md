@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v0.8.0] - 2026-12-03
+
+The first release from `dyokto/mcp-opa-authz`. Adds `coaz_map`; the other five tools, their arguments, their output schemas and the Rego sandbox are what v0.7.0 shipped.
+
 ### Added
 
 - **`coaz_map`**, for the OpenID AuthZEN [COAZ-MCP binding](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html) (Draft 1). Given an MCP request, the token's claims and a tool's `x-authzen-mapping` (or none, for the default mapping), it builds the AuthZEN request a COAZ enforcement point would send, and with `evaluate` asks the PDP. Adds `cel.dev/cel-go`: the binding's expressions are CEL, and a conforming implementation has to evaluate them.
@@ -18,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The MCP Registry name is now `io.github.dyokto/mcp-opa-authz`.** `io.github.kanywst/mcp-opa-authz` will be marked deprecated once the new name is listed.
 - **Release signatures come from the `dyokto/mcp-opa-authz` workflow.** Releases up to v0.7.0 were signed under `kanywst/mcp-opa-authz`; the README shows both identities.
 - The Homebrew formula is unchanged: `brew install kanywst/tap/mcp-opa-authz`.
+
+### Compatibility
+
+- No configuration change is needed to upgrade from v0.7.0. `go install` users switch to the new module path.
 
 ## [v0.7.0] - 2026-11-17
 
@@ -246,7 +254,8 @@ The first release since the `mcp-opa` / `mcp-authzen` merge. It brings the AuthZ
 
 First release after merging `0-draft/mcp-opa` and `0-draft/mcp-authzen` into one binary. Two tools, `evaluate_policy` and `authzen_evaluate`, over MCP stdio.
 
-[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.0...HEAD
+[v0.8.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.6.3...v0.7.0
 [v0.6.3]: https://github.com/dyokto/mcp-opa-authz/compare/v0.6.2...v0.6.3
 [v0.6.2]: https://github.com/dyokto/mcp-opa-authz/compare/v0.6.1...v0.6.2
