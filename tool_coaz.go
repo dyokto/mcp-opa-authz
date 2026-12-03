@@ -215,6 +215,9 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 	return nil
 }
 
+// maxCOAZNameLen bounds the method and subject_claim arguments.
+const maxCOAZNameLen = 256
+
 // readCOAZArgs reads the tool's arguments into a coazInput.
 func readCOAZArgs(req mcp.CallToolRequest, cfg *config) (coazInput, error) {
 	in := coazInput{
@@ -224,6 +227,12 @@ func readCOAZArgs(req mcp.CallToolRequest, cfg *config) (coazInput, error) {
 	}
 	if in.Method == "" {
 		in.Method = "tools/call"
+	}
+	// Both are echoed back, in the output and in errors.
+	for name, v := range map[string]string{"method": in.Method, "subject_claim": in.SubjectClaim} {
+		if len(v) > maxCOAZNameLen {
+			return in, fmt.Errorf("argument %q is %d bytes, over the %d byte limit", name, len(v), maxCOAZNameLen)
+		}
 	}
 
 	var token map[string]any

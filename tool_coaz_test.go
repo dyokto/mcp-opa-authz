@@ -423,6 +423,14 @@ func TestCOAZ_MappingErrorIsBounded(t *testing.T) {
 	}
 }
 
+func TestCOAZ_LongMethodIsRejected(t *testing.T) {
+	for _, arg := range []string{"method", "subject_claim"} {
+		requireToolError(t, callCOAZ(t, coazClient(), map[string]any{
+			arg: strings.Repeat("m", maxCOAZNameLen+1), "token": coazToken,
+		}), "over the 256 byte limit")
+	}
+}
+
 func TestCOAZ_MappingEvaluationHasADeadline(t *testing.T) {
 	cfg := testConfig()
 	cfg.RegoTimeout = time.Nanosecond
