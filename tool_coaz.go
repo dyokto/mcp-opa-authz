@@ -115,6 +115,10 @@ func coazMap(ctx context.Context, req mcp.CallToolRequest, client *pdpClient) (*
 	if res.PassThrough {
 		return structuredResult(out)
 	}
+	if len(res.Request) > client.cfg.MaxArgBytes {
+		return toolErrorf("COAZ mapping error: the mapped request is %d bytes, over the %d byte limit",
+			len(res.Request), client.cfg.MaxArgBytes), nil
+	}
 	out.MappingSource = res.Source
 	out.Request = res.Request
 	if res.Envelope == coazEvaluation {
@@ -157,8 +161,9 @@ func coazEvaluateOne(ctx context.Context, req mcp.CallToolRequest, client *pdpCl
 }
 
 // coazEvaluateMany sends an evaluations request. §Mapping Envelopes: the
-// message is allowed only if every decision is a permit, so every entry has to
-// be answered; the default execute_all semantic is what is asked for.
+// message is allowed only if every decision is a permit. A mapping may set an
+// early-exit evaluations_semantic, so a short list is read in order: a deny in
+// it is the answer, and a short list of permits is an error, not a permit.
 func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpClient, res coazResult, out *coazOutput) error {
 	endpoint := req.GetString("pdp_url", "")
 	if endpoint == "" {
@@ -178,9 +183,9 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 	if err != nil {
 		return err
 	}
-	if len(decoded.Evaluations) != res.Entries {
-		return fmt.Errorf("PDP returned %d decisions for %d evaluations; COAZ-MCP needs every one. "+
-			"Endpoint %s, request id %s", len(decoded.Evaluations), res.Entries, endpoint, requestID)
+	if len(decoded.Evaluations) > res.Entries {
+		return fmt.Errorf("PDP returned %d decisions for %d evaluations. Endpoint %s, request id %s",
+			len(decoded.Evaluations), res.Entries, endpoint, requestID)
 	}
 	all := true
 	for i, e := range decoded.Evaluations {
@@ -190,6 +195,11 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 		}
 		all = all && *e.Decision
 		out.Decisions = append(out.Decisions, batchDecision{Index: i, Decision: *e.Decision, Context: e.Context})
+	}
+	if all && len(decoded.Evaluations) != res.Entries {
+		out.Decisions = nil
+		return fmt.Errorf("PDP returned %d decisions for %d evaluations, all permits; COAZ-MCP needs every one. "+
+			"Endpoint %s, request id %s", len(decoded.Evaluations), res.Entries, endpoint, requestID)
 	}
 	out.Decision = &all
 	return nil

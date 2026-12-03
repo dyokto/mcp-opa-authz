@@ -397,6 +397,44 @@ func TestCOAZ_EvaluateManyShortResponseIsAnError(t *testing.T) {
 	}), "needs every one")
 }
 
+// Expressions can make the request larger than any one argument.
+func TestCOAZ_MappedRequestIsBounded(t *testing.T) {
+	cfg := testConfig()
+	cfg.MaxArgBytes = 400
+	id := strings.Repeat("x", 100)
+	mapping := `{"evaluation":{"subject":{"type":"identity","id":"$token.sub"},"action":{"name":"get"},` +
+		`"resource":{"type":"doc","id":"$params.arguments.id + params.arguments.id + params.arguments.id + params.arguments.id + params.arguments.id"}}}`
+	requireToolError(t, callCOAZ(t, newPDPClient(cfg), map[string]any{
+		"params": `{"name":"get","arguments":{"id":"` + id + `"}}`, "token": coazToken, "mapping": mapping,
+	}), "over the 400 byte limit")
+}
+
+// A mapping with deny_on_first_deny gets a short list ending in a deny.
+func TestCOAZ_EvaluateManyShortResponseEndingInDenyIsADeny(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{"evaluations": []map[string]any{{"decision": false}}})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+	out := structured[coazOutput](t, callCOAZ(t, client, map[string]any{
+		"params": coazCopyObjectParams, "token": coazToken, "mapping": coazCopyObjectMapping,
+		"evaluate": true, "pdp_url": pdp.URL + pathEvaluations,
+	}))
+	if out.Decision == nil || *out.Decision {
+		t.Fatalf("decision = %v, want false", out.Decision)
+	}
+	if len(out.Decisions) != 1 || out.Decisions[0].Index != 0 {
+		t.Fatalf("decisions = %+v, want one at index 0", out.Decisions)
+	}
+}
+
+func TestCOAZ_EvaluateManyLongResponseIsAnError(t *testing.T) {
+	evals := []map[string]any{{"decision": true}, {"decision": true}, {"decision": true}}
+	pdp, _ := jsonPDP(t, map[string]any{"evaluations": evals})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+	requireToolError(t, callCOAZ(t, client, map[string]any{
+		"params": coazCopyObjectParams, "token": coazToken, "mapping": coazCopyObjectMapping,
+		"evaluate": true, "pdp_url": pdp.URL + pathEvaluations,
+	}), "3 decisions for 2")
+}
+
 func TestCOAZ_EvaluatePDPFailureIsAnErrorNotADeny(t *testing.T) {
 	pdp, _ := rawPDP(t, http.StatusInternalServerError, `{}`)
 	_, client := clientFor(pdp.URL, pathEvaluation)
