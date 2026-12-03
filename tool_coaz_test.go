@@ -423,6 +423,17 @@ func TestCOAZ_MappingErrorIsBounded(t *testing.T) {
 	}
 }
 
+func TestCOAZ_InexactIntegerIsRejected(t *testing.T) {
+	requireToolError(t, callCOAZ(t, coazClient(), map[string]any{
+		"params": `{"name":"get_customer","arguments":{"id":9007199254740993}}`, "token": coazToken,
+		"input_schema": coazGetCustomerSchema,
+	}), "beyond 2^53")
+	requireToolError(t, callCOAZ(t, coazClient(), map[string]any{
+		"params": coazGetCustomerParams, "token": `{"sub":"alice","n":-9007199254740993}`,
+		"input_schema": coazGetCustomerSchema,
+	}), "beyond 2^53")
+}
+
 func TestCOAZ_LongMethodIsRejected(t *testing.T) {
 	for _, arg := range []string{"method", "subject_claim"} {
 		requireToolError(t, callCOAZ(t, coazClient(), map[string]any{

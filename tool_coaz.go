@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -241,6 +244,35 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 	return nil
 }
 
+// exactIntegers rejects an integer that a float64 cannot hold exactly.
+// Expressions read params and token as decoded JSON, and the mapped request
+// goes out through structpb, so such an id would reach the PDP as another id.
+func exactIntegers(name, s string) error {
+	if s == "" {
+		return nil
+	}
+	dec := json.NewDecoder(strings.NewReader(s))
+	dec.UseNumber()
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("argument %q is not valid JSON: %w", name, err)
+		}
+		n, ok := tok.(json.Number)
+		if !ok || strings.ContainsAny(string(n), ".eE") {
+			continue
+		}
+		i, err := n.Int64()
+		if err != nil || i > 1<<53 || i < -(1<<53) {
+			return fmt.Errorf("argument %q: integer %s is beyond 2^53 and cannot be carried exactly; pass it as a string",
+				name, truncate(string(n), 64))
+		}
+	}
+}
+
 // maxCOAZNameLen bounds the method and subject_claim arguments.
 const maxCOAZNameLen = 256
 
@@ -277,6 +309,11 @@ func readCOAZArgs(req mcp.CallToolRequest, cfg *config) (coazInput, error) {
 
 	if _, err := optionalJSON(req, "params", cfg.MaxArgBytes, &in.Params); err != nil {
 		return in, err
+	}
+	for _, name := range []string{"token", "params"} {
+		if err := exactIntegers(name, req.GetString(name, "")); err != nil {
+			return in, err
+		}
 	}
 
 	mapping, err := jsonObjectArg(req, "mapping", cfg.MaxArgBytes, false)
