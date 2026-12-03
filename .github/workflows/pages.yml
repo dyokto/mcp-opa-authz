@@ -12,6 +12,11 @@ on:
       - "docs/**"
       - "*.md"
       - ".github/workflows/pages.yml"
+      # What the quick start builds and reads, so a change to its output runs it again.
+      - "**/*.go"
+      - "go.mod"
+      - "go.sum"
+      - "examples/**"
   pull_request:
     paths: *site-paths
   workflow_dispatch:
