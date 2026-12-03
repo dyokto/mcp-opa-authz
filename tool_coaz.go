@@ -32,8 +32,11 @@ type coazOutput struct {
 	Reason string `json:"reason,omitempty"`
 	// Decisions are the PDP's per-entry answers for an evaluations request.
 	Decisions []batchDecision `json:"decisions,omitempty"`
-	PDPURL    string          `json:"pdp_url,omitempty"`
-	RequestID string          `json:"request_id,omitempty"`
+	// Truncated is true when the PDP stopped early: Decisions is a prefix of
+	// the request's entries, ending in the deny that decided it.
+	Truncated bool   `json:"truncated,omitempty"`
+	PDPURL    string `json:"pdp_url,omitempty"`
+	RequestID string `json:"request_id,omitempty"`
 }
 
 func registerCOAZTool(s *server.MCPServer, client *pdpClient) {
@@ -185,6 +188,10 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 	if err != nil {
 		return err
 	}
+	if decoded.Evaluations == nil {
+		return fmt.Errorf("PDP response has no `evaluations` member, which AuthZEN 1.0 requires for a "+
+			"batch request. Endpoint %s, request id %s", endpoint, requestID)
+	}
 	if len(decoded.Evaluations) > res.Entries {
 		return fmt.Errorf("PDP returned %d decisions for %d evaluations. Endpoint %s, request id %s",
 			len(decoded.Evaluations), res.Entries, endpoint, requestID)
@@ -203,6 +210,7 @@ func coazEvaluateMany(ctx context.Context, req mcp.CallToolRequest, client *pdpC
 		return fmt.Errorf("PDP returned %d decisions for %d evaluations, all permits; COAZ-MCP needs every one. "+
 			"Endpoint %s, request id %s", len(decoded.Evaluations), res.Entries, endpoint, requestID)
 	}
+	out.Truncated = len(decoded.Evaluations) < res.Entries
 	out.Decision = &all
 	return nil
 }

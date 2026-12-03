@@ -429,9 +429,18 @@ func TestCOAZ_EvaluateManyShortResponseEndingInDenyIsADeny(t *testing.T) {
 	if out.Decision == nil || *out.Decision {
 		t.Fatalf("decision = %v, want false", out.Decision)
 	}
-	if len(out.Decisions) != 1 || out.Decisions[0].Index != 0 {
-		t.Fatalf("decisions = %+v, want one at index 0", out.Decisions)
+	if len(out.Decisions) != 1 || out.Decisions[0].Index != 0 || !out.Truncated {
+		t.Fatalf("decisions = %+v truncated = %v, want one at index 0, truncated", out.Decisions, out.Truncated)
 	}
+}
+
+func TestCOAZ_EvaluateManyMissingEvaluationsIsAnError(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+	requireToolError(t, callCOAZ(t, client, map[string]any{
+		"params": coazCopyObjectParams, "token": coazToken, "mapping": coazCopyObjectMapping,
+		"evaluate": true, "pdp_url": pdp.URL + pathEvaluations,
+	}), "no `evaluations` member")
 }
 
 func TestCOAZ_EvaluateManyLongResponseIsAnError(t *testing.T) {
