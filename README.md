@@ -12,6 +12,11 @@
 
 Ask a model whether Alice may delete that document and it will produce a confident, plausible, unfalsifiable answer. Give it these tools and the answer comes from the policy.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
+  <img alt="An MCP tools/call to evaluate_policy over stdio with examples/rbac.rego: bob writing is defined and false, the trace shows bob resolving to viewer, viewer granting only read, and line 25 failing on write equals read; alice, an editor, gets true" src="demo/demo-light.gif" width="800">
+</picture>
+
 ```bash
 brew install kanywst/tap/mcp-opa-authz
 # or, without Homebrew:

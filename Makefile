@@ -3,7 +3,7 @@ PKG := ./...
 IMAGE := ghcr.io/dyokto/$(BIN)
 VERSION ?= dev
 
-.PHONY: all build test cover vet lint smoke docker fmt tidy clean check
+.PHONY: all build test cover vet lint smoke docker fmt tidy clean check demo-gif
 
 # What CI runs, in the order that fails fastest.
 check: fmt vet lint test smoke
@@ -33,6 +33,11 @@ smoke: build
 
 docker:
 	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE):$(VERSION) .
+
+# Re-renders demo/demo-dark.gif and demo/demo-light.gif for the README.
+# Needs vhs v0.12.1; see demo/render.sh.
+demo-gif:
+	demo/render.sh
 
 fmt:
 	gofmt -s -w .

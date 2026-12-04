@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Calls one mcp-opa-authz tool the way an MCP client does, for the README
+# demo: initialize, notifications/initialized, then tools/call over stdio.
+# Prints the tool's result (the text content block) on stdout.
+#
+#   mcp-call TOOL [key=value ...]
+#
+# key=@file sends the file's contents, key=true and key=false send booleans,
+# anything else is sent as a string.
+set -euo pipefail
+
+[ $# -ge 1 ] || { echo "usage: mcp-call TOOL [key=value ...]" >&2; exit 2; }
+tool=$1
+shift
+
+args='{}'
+for kv in "$@"; do
+  key=${kv%%=*}
+  val=${kv#*=}
+  case $val in
+    @*) args=$(jq -c --arg k "$key" --rawfile v "${val#@}" '.[$k] = $v' <<<"$args") ;;
+    true | false) args=$(jq -c --arg k "$key" --argjson v "$val" '.[$k] = $v' <<<"$args") ;;
+    *) args=$(jq -c --arg k "$key" --arg v "$val" '.[$k] = $v' <<<"$args") ;;
+  esac
+done
+
+out=$(mktemp "${TMPDIR:-/tmp}/mcp-call.XXXXXX")
+trap 'rm -f "$out"' EXIT
+# Keep stdin open until both responses are in: at EOF the server cancels a
+# call that is still running.
+# shellcheck disable=SC2094 # polling the server's output while it is written is the point
+{
+  printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"mcp-call","version":"0"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+  jq -nc --arg name "$tool" --argjson args "$args" \
+    '{jsonrpc:"2.0",id:2,method:"tools/call",params:{name:$name,arguments:$args}}'
+  for _ in {1..100}; do
+    [ "$(wc -l <"$out")" -ge 2 ] && break
+    sleep 0.1
+  done
+} | mcp-opa-authz >"$out"
+
+jq -r 'select(.id == 2) | .result.content[0].text' "$out"
+jq -e 'select(.id == 2) | .result.isError != true' "$out" >/dev/null
