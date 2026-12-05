@@ -353,6 +353,20 @@ func TestBatch_ShortResponseIsReportedAsTruncated(t *testing.T) {
 	}
 }
 
+func TestBatch_ExecuteAllRejectsShortResponse(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{
+		"evaluations": []map[string]any{{"decision": false}},
+	})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+
+	requireToolError(t, callBatch(t, client, map[string]any{
+		"subject":              validSubject,
+		"action":               validAction,
+		"evaluations":          `[{"resource":{"type":"d","id":"1"}},{"resource":{"type":"d","id":"2"}}]`,
+		"evaluations_semantic": semanticExecuteAll,
+	}), "execute_all requires a decision for every evaluation")
+}
+
 // More decisions than requests means the indices cannot be trusted at all.
 // Silently zipping them would attach a decision to the wrong resource.
 func TestBatch_RejectsOverlongResponse(t *testing.T) {

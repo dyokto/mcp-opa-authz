@@ -273,6 +273,11 @@ func authzenEvaluateBatch(ctx context.Context, req mcp.CallToolRequest, client *
 				"matched to a request, so none of them are reported. Endpoint %s, request id %s.",
 			len(decoded.Evaluations), len(entries), endpoint, requestID), nil
 	}
+	if semantic == semanticExecuteAll && len(decoded.Evaluations) < len(entries) {
+		return toolErrorf(
+			"PDP returned %d decisions for %d evaluations with execute_all; execute_all requires a decision for every evaluation. Endpoint %s, request id %s.",
+			len(decoded.Evaluations), len(entries), endpoint, requestID), nil
+	}
 
 	// Index is carried explicitly rather than left implicit in the array
 	// position: an early-exit semantic returns a short list, and a decision
