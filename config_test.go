@@ -90,6 +90,9 @@ func TestLoadConfig_RejectsMalformedValues(t *testing.T) {
 		"negative size":        {envMaxArgBytes: "-1"},
 		"zero size":            {envPDPMaxBytes: "0"},
 		"bool not a bool":      {envAllowNetBuilt: "yes please"},
+		"pdp url without scheme": {envPDPURL: "pdp.example.com"},
+		"pdp url unsupported scheme": {envPDPURL: "ftp://pdp.example.com"},
+		"pdp url with credentials": {envPDPURL: "https://user:pass@pdp.example.com"},
 	}
 
 	for name, vars := range cases {
