@@ -137,3 +137,48 @@ func TestCapabilities_FollowsTheFlag(t *testing.T) {
 		t.Fatal("the opt-out must return the full set")
 	}
 }
+
+func TestLoadConfig_RejectsAMalformedPDPURL(t *testing.T) {
+	t.Parallel()
+
+	// Each of these starts fine today and then fails on every authzen_* call
+	// that relies on the default, with an error blaming a pdp_url the model
+	// never passed.
+	for _, raw := range []string{
+		"localhost:8181/access/v1/evaluation", // no scheme: url.Parse reads "localhost" as one
+		"pdp.example.com/access/v1/evaluation", // same
+		"ftp://pdp.example.com/evaluation",     // a scheme the client cannot speak
+		"://pdp.example.com/evaluation",        // unparseable
+		"https://",                             // no host
+	} {
+		raw := raw
+		t.Run(raw, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := loadConfig(env(map[string]string{envPDPURL: raw}))
+			if err == nil {
+				t.Fatalf("loadConfig accepted %q", raw)
+			}
+			if !strings.Contains(err.Error(), envPDPURL) {
+				t.Errorf("error %q does not name %s", err, envPDPURL)
+			}
+		})
+	}
+}
+
+func TestLoadConfig_AcceptsAnHTTPPDPURL(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []string{
+		"https://pdp.example.com/access/v1/evaluation",
+		"http://127.0.0.1:8181/access/v1/evaluation",
+	} {
+		cfg, err := loadConfig(env(map[string]string{envPDPURL: raw}))
+		if err != nil {
+			t.Fatalf("loadConfig rejected %q: %v", raw, err)
+		}
+		if cfg.PDPURL != raw {
+			t.Errorf("PDPURL = %q, want %q", cfg.PDPURL, raw)
+		}
+	}
+}

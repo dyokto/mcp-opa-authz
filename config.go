@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
@@ -74,6 +75,22 @@ func loadConfig(getenv func(string) string) (*config, error) {
 		PDPMaxBytes: defaultPDPMaxBytes,
 		RegoTimeout: defaultRegoTimeout,
 		MaxArgBytes: defaultMaxArgBytes,
+	}
+
+	// A malformed URL has to stop the server here. Taken as is, it starts fine
+	// and then every authzen_* call that relies on the default fails, with an
+	// error blaming a pdp_url the model never passed.
+	if c.PDPURL != "" {
+		u, err := url.Parse(c.PDPURL)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %q is not a URL: %w", envPDPURL, c.PDPURL, err)
+		}
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return nil, fmt.Errorf("%s: %q is not an http or https URL", envPDPURL, c.PDPURL)
+		}
+		if u.Host == "" {
+			return nil, fmt.Errorf("%s: %q has no host", envPDPURL, c.PDPURL)
+		}
 	}
 
 	var err error
