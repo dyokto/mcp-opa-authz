@@ -37,16 +37,16 @@ sudo install mcp-opa-authz /usr/local/bin/
 `linux/amd64` and `linux/arm64`, on `ghcr.io`. This is also the package the [MCP registry](https://registry.modelcontextprotocol.io/) lists as `io.github.dyokto/mcp-opa-authz`.
 
 ```sh
-docker pull ghcr.io/dyokto/mcp-opa-authz:0.8.0@sha256:88e0bfd39bc27b28dae795ae541a598dac557b3cd1a14d8559642551a4010a9d
+docker pull ghcr.io/dyokto/mcp-opa-authz:0.8.1@sha256:1b9daf23ab01ab5ce7dc6049ba48fa6c74e7e13da46883a34c96d6527590b359
 ```
 
 <!-- /tabs -->
 
-Check it is on your `PATH`. A release binary, the Homebrew formula and the image print the release version; a `go install` build prints the module version (`v0.8.0`).
+Check it is on your `PATH`. A release binary, the Homebrew formula and the image print the release version; a `go install` build prints the module version (`v0.8.1`).
 
 ```console
 $ mcp-opa-authz --version
-mcp-opa-authz 0.8.0
+mcp-opa-authz 0.8.1
 ```
 
 ## Connect an MCP client
@@ -113,7 +113,7 @@ Any client that takes a command and arguments. `-i` keeps stdin open, which the 
       "args": [
         "run", "-i", "--rm",
         "-e", "AUTHZEN_PDP_URL",
-        "ghcr.io/dyokto/mcp-opa-authz:0.8.0@sha256:88e0bfd39bc27b28dae795ae541a598dac557b3cd1a14d8559642551a4010a9d"
+        "ghcr.io/dyokto/mcp-opa-authz:0.8.1@sha256:1b9daf23ab01ab5ce7dc6049ba48fa6c74e7e13da46883a34c96d6527590b359"
       ],
       "env": { "AUTHZEN_PDP_URL": "https://pdp.example.com/access/v1/evaluation" }
     }
@@ -212,15 +212,15 @@ Each release has a checksum file signed keylessly with cosign (one Sigstore bund
 
 <!-- test: skip -->
 ```console
-$ gh release download v0.8.0 -R dyokto/mcp-opa-authz -p '*-checksums.txt*' -p '*-linux-amd64.tar.gz'
+$ gh release download v0.8.1 -R dyokto/mcp-opa-authz -p '*-checksums.txt*' -p '*-linux-amd64.tar.gz'
 $ cosign verify-blob \
-    --bundle mcp-opa-authz-0.8.0-checksums.txt.sigstore.json \
-    --certificate-identity https://github.com/dyokto/mcp-opa-authz/.github/workflows/release.yml@refs/tags/v0.8.0 \
+    --bundle mcp-opa-authz-0.8.1-checksums.txt.sigstore.json \
+    --certificate-identity https://github.com/dyokto/mcp-opa-authz/.github/workflows/release.yml@refs/tags/v0.8.1 \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    mcp-opa-authz-0.8.0-checksums.txt
+    mcp-opa-authz-0.8.1-checksums.txt
 Verified OK
-$ sha256sum --ignore-missing -c mcp-opa-authz-0.8.0-checksums.txt
-mcp-opa-authz-0.8.0-linux-amd64.tar.gz: OK
+$ sha256sum --ignore-missing -c mcp-opa-authz-0.8.1-checksums.txt
+mcp-opa-authz-0.8.1-linux-amd64.tar.gz: OK
 ```
 
 Releases up to v0.7.0 were signed from `kanywst/mcp-opa-authz`, the repository's earlier name; use that in `--certificate-identity` for them.
