@@ -82,14 +82,17 @@ func TestLoadConfig_RejectsMalformedValues(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]map[string]string{
-		"timeout without unit": {envPDPTimeout: "30"},
-		"timeout not a number": {envPDPTimeout: "soon"},
-		"negative timeout":     {envRegoTimeout: "-5s"},
-		"zero timeout":         {envRegoTimeout: "0s"},
-		"size not a number":    {envPDPMaxBytes: "lots"},
-		"negative size":        {envMaxArgBytes: "-1"},
-		"zero size":            {envPDPMaxBytes: "0"},
-		"bool not a bool":      {envAllowNetBuilt: "yes please"},
+		"timeout without unit":       {envPDPTimeout: "30"},
+		"timeout not a number":       {envPDPTimeout: "soon"},
+		"negative timeout":           {envRegoTimeout: "-5s"},
+		"zero timeout":               {envRegoTimeout: "0s"},
+		"size not a number":          {envPDPMaxBytes: "lots"},
+		"negative size":              {envMaxArgBytes: "-1"},
+		"zero size":                  {envPDPMaxBytes: "0"},
+		"bool not a bool":            {envAllowNetBuilt: "yes please"},
+		"pdp url without scheme":     {envPDPURL: "pdp.example.com"},
+		"pdp url unsupported scheme": {envPDPURL: "ftp://pdp.example.com"},
+		"pdp url with credentials":   {envPDPURL: "https://user:pass@pdp.example.com"},
 	}
 
 	for name, vars := range cases {

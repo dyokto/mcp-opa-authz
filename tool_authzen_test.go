@@ -353,6 +353,58 @@ func TestBatch_ShortResponseIsReportedAsTruncated(t *testing.T) {
 	}
 }
 
+// execute_all is defined as "execute all of the requests ... return all of the
+// results" (§7.1.2.1), so a short response means the PDP did not answer every
+// entry. A PDP that did not answer is not a deny, and marking the result
+// truncated would present an incomplete batch as a successful one.
+func TestBatch_ExecuteAllShortResponseIsAToolError(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{
+		"evaluations": []map[string]any{{"decision": false}},
+	})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+
+	requireToolError(t, callBatch(t, client, map[string]any{
+		"subject":              validSubject,
+		"action":               validAction,
+		"evaluations":          `[{"resource":{"type":"d","id":"1"}},{"resource":{"type":"d","id":"2"}}]`,
+		"evaluations_semantic": semanticExecuteAll,
+	}), "execute_all")
+}
+
+// The default semantic is execute_all, so a caller who never named one must get
+// the same error rather than a silently truncated success.
+func TestBatch_DefaultSemanticShortResponseIsAToolError(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{
+		"evaluations": []map[string]any{{"decision": true}},
+	})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+
+	requireToolError(t, callBatch(t, client, map[string]any{
+		"subject":     validSubject,
+		"action":      validAction,
+		"evaluations": `[{"resource":{"type":"d","id":"1"}},{"resource":{"type":"d","id":"2"}}]`,
+	}), "execute_all")
+}
+
+// permit_on_first_permit is the other early-exit semantic, so it keeps the
+// truncation behaviour deny_on_first_deny already had.
+func TestBatch_PermitOnFirstPermitShortResponseIsTruncated(t *testing.T) {
+	pdp, _ := jsonPDP(t, map[string]any{
+		"evaluations": []map[string]any{{"decision": true}},
+	})
+	_, client := clientFor(pdp.URL, pathEvaluation)
+
+	out := structured[batchOutput](t, callBatch(t, client, map[string]any{
+		"subject":              validSubject,
+		"action":               validAction,
+		"evaluations":          `[{"resource":{"type":"d","id":"1"}},{"resource":{"type":"d","id":"2"}}]`,
+		"evaluations_semantic": semanticPermitOnFirstPerm,
+	}))
+	if !out.Truncated {
+		t.Fatal("an early-exit semantic must still report a short response as truncated")
+	}
+}
+
 // More decisions than requests means the indices cannot be trusted at all.
 // Silently zipping them would attach a decision to the wrong resource.
 func TestBatch_RejectsOverlongResponse(t *testing.T) {

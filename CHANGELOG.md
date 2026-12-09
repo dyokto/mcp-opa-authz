@@ -6,8 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v0.8.1] - 2026-12-09
+
+Three fixes. The tools, their arguments and their output schemas are what v0.8.0 shipped.
+
 ### Fixed
 
+- **A malformed `AUTHZEN_PDP_URL` stops the server at startup.** It was taken as is, so the server started and every `authzen_*` call that relied on it failed. It now gets the same check as a `pdp_url` argument: http or https, a host, and no credentials in the URL. (#80)
+- **A short `execute_all` batch response is a tool error.** `authzen_evaluate_batch` reported it as a truncated success. Only `deny_on_first_deny` and `permit_on_first_permit` may return fewer decisions than evaluations. (#87)
 - **`coaz_map` rejects a `for_each` entry.** The COAZ framework now defines `for_each` fan-out for `evaluations` entries, but only where the binding permits it, and COAZ-MCP Draft 1 does not. Such a mapping is a `COAZ mapping error` instead of being sent to the PDP with `for_each` as a member. Tracks openid/authzen at `8144cbd`, where the `completion/complete` default mapping now matches what this server already used, so that deviation note is gone.
 
 ## [v0.8.0] - 2026-12-03
@@ -258,7 +264,8 @@ The first release since the `mcp-opa` / `mcp-authzen` merge. It brings the AuthZ
 
 First release after merging `0-draft/mcp-opa` and `0-draft/mcp-authzen` into one binary. Two tools, `evaluate_policy` and `authzen_evaluate`, over MCP stdio.
 
-[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.1...HEAD
+[v0.8.1]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.0...v0.8.1
 [v0.8.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.6.3...v0.7.0
 [v0.6.3]: https://github.com/dyokto/mcp-opa-authz/compare/v0.6.2...v0.6.3

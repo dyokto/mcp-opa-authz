@@ -133,7 +133,7 @@ Reporting a vulnerability: see [SECURITY.md](./SECURITY.md).
 Releases ship a `cosign`-signed checksum file (Sigstore keyless via GitHub OIDC) and a CycloneDX SBOM per archive. The signature and its certificate travel together in one Sigstore bundle, `*-checksums.txt.sigstore.json`.
 
 ```bash
-TAG=v0.8.0
+TAG=v0.8.1
 gh release download "$TAG" -R dyokto/mcp-opa-authz -p '*-checksums.txt*'
 
 # The workflow that signed the release: dyokto/mcp-opa-authz for releases after

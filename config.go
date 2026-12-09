@@ -75,6 +75,11 @@ func loadConfig(getenv func(string) string) (*config, error) {
 		RegoTimeout: defaultRegoTimeout,
 		MaxArgBytes: defaultMaxArgBytes,
 	}
+	if c.PDPURL != "" {
+		if err := validatePDPURL(c.PDPURL); err != nil {
+			return nil, fmt.Errorf("%s: %w", envPDPURL, err)
+		}
+	}
 
 	var err error
 	if c.PDPTimeout, err = durationEnv(getenv, envPDPTimeout, defaultPDPTimeout); err != nil {

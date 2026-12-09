@@ -37,8 +37,9 @@ type batchOutput struct {
 	// Semantic is the evaluation semantic the PDP was asked to apply.
 	Semantic string `json:"evaluations_semantic"`
 	// Truncated reports that the PDP returned fewer decisions than there were
-	// evaluations, which the deny_on_first_deny and permit_on_first_permit
-	// semantics allow.
+	// evaluations. Only deny_on_first_deny and permit_on_first_permit allow
+	// that: under execute_all a short response is a tool error, because a PDP
+	// that did not answer is not a deny.
 	Truncated bool   `json:"truncated"`
 	PDPURL    string `json:"pdp_url"`
 	RequestID string `json:"request_id"`
@@ -290,6 +291,18 @@ func authzenEvaluateBatch(ctx context.Context, req mcp.CallToolRequest, client *
 			Decision: *e.Decision,
 			Context:  e.Context,
 		})
+	}
+
+	// §7.1.2.1 defines execute_all as "execute all of the requests ... return
+	// all of the results", so a short response is not a truncation the caller
+	// asked for: the PDP simply did not answer every entry. Only the early-exit
+	// semantics allow fewer decisions than evaluations.
+	if semantic == semanticExecuteAll && len(decisions) < len(entries) {
+		return toolErrorf(
+			"the PDP returned %d decisions for %d evaluations under execute_all, "+
+				"which requires one per request in order. A missing decision is not "+
+				"a deny. Endpoint %s, request id %s.",
+			len(decisions), len(entries), endpoint, requestID), nil
 	}
 
 	out := batchOutput{
