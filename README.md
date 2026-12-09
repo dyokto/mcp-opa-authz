@@ -31,7 +31,7 @@ claude mcp add opa-authz \
   -- mcp-opa-authz
 ```
 
-The [quick start](docs/quickstart.md) installs it, connects an MCP client, and asks `evaluate_policy` for one denied and one allowed answer without a model. Docs site: <https://dyokto.github.io/mcp-opa-authz/>.
+The [quick start](docs/quickstart.md) installs it, connects an MCP client, and asks `evaluate_policy` for one denied and one allowed answer without a model. Docs site: <https://dyokto.github.io/mcp-opa-authz/>. Also listed on [Glama](https://glama.ai/mcp/servers/dyokto/mcp-opa-authz).
 
 ## Two layers, same question
 
