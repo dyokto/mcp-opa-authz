@@ -2,7 +2,7 @@ module github.com/dyokto/mcp-opa-authz
 
 go 1.26.6
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	cel.dev/cel-go v0.33.4
