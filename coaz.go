@@ -21,7 +21,7 @@ import (
 
 // This file implements COAZ-MCP, the COAZ binding for the Model Context
 // Protocol: authzen-coaz-mcp-binding-1_0 Draft 1 (2026-02-13), as published in
-// openid/authzen at commit 0139b69
+// openid/authzen at commit 8144cbd
 // (https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html).
 // Section names in comments below refer to that draft.
 //
@@ -115,9 +115,6 @@ var coazDefaultResource = map[string]string{
 	"resources/subscribe":   `{"type":"resource","id":"$params.uri"}`,
 	"resources/unsubscribe": `{"type":"resource","id":"$params.uri"}`,
 	"prompts/get":           `{"type":"prompt","id":"$params.name"}`,
-	// The draft writes the id as `$params.ref.type == 'ref/prompt' ?
-	// $params.ref.name : $params.ref.uri`, with $ inside the expression,
-	// which is not CEL. The $ belongs only at the start.
 	"completion/complete": `{"type":"$params.ref.type == 'ref/prompt' ? 'prompt' : 'resource'",` +
 		`"id":"$params.ref.type == 'ref/prompt' ? params.ref.name : params.ref.uri"}`,
 	"tasks/get":    `{"type":"task","id":"$params.taskId"}`,
@@ -343,6 +340,13 @@ func splitEnvelope(tmpl map[string]any) (envelope string, body map[string]any, e
 				// identity smuggling.
 				if _, has := entry["subject"]; has {
 					return "", nil, coazErrorf("evaluations[%d] sets subject; only the top-level subject is allowed", i)
+				}
+				// The COAZ framework lets a binding permit for_each fan-out
+				// in an entry; COAZ-MCP Draft 1 does not, so the mapping is
+				// malformed. Resolved as an ordinary member it would be sent
+				// to the PDP as part of the request.
+				if _, has := entry["for_each"]; has {
+					return "", nil, coazErrorf("evaluations[%d] uses for_each, which COAZ-MCP does not permit", i)
 				}
 			}
 		}

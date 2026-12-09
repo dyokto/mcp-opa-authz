@@ -66,20 +66,18 @@ Fetches `/.well-known/authzen-configuration` from a PDP root. `pdp_url` may be a
 
 ## `coaz_map`
 
-Builds the AuthZEN request a [COAZ-MCP](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html) enforcement point would send for one MCP request (COAZ-MCP Draft 1, 2026-02-13, openid/authzen at `0139b69`). Pass the tool's `inputSchema` as `input_schema` (or its `x-authzen-mapping` alone as `mapping`), the call's `params`, and the access token's decoded claims as `token`. A tool with no `x-authzen-mapping` gets the binding's default `tools/call` mapping; other methods get their default mapping via `method`. `$`-prefixed values are evaluated as CEL against `params` and `token`.
+Builds the AuthZEN request a [COAZ-MCP](https://openid.github.io/authzen/authzen-coaz-mcp-binding-1_0.html) enforcement point would send for one MCP request (COAZ-MCP Draft 1, 2026-02-13, openid/authzen at `8144cbd`). Pass the tool's `inputSchema` as `input_schema` (or its `x-authzen-mapping` alone as `mapping`), the call's `params`, and the access token's decoded claims as `token`. A tool with no `x-authzen-mapping` gets the binding's default `tools/call` mapping; other methods get their default mapping via `method`. `$`-prefixed values are evaluated as CEL against `params` and `token`.
 
 The result says which mapping applied, which API the request is for (`access_evaluation` or `access_evaluations`), and the request itself. With `evaluate: true` it is sent to the PDP, and `decision` is true only if every decision is a permit. `ping` and notifications come back as `pass_through`; a method with no mapping comes back denied without a PDP call, as the binding requires. `decided_by` says which of the two decided. A short `evaluations` answer is accepted only from a `deny_on_first_deny` mapping, as a deny with `truncated`.
 
 What it checks, as the binding requires of a PEP:
 
 - `subject.id` is the subject-identity claim (`sub`, or `subject_claim` for an on-behalf-of claim). Omitted, it is supplied from the token. Taken from anywhere else, the result carries a warning.
-- An `evaluations` entry may not carry its own `subject`.
+- An `evaluations` entry may not carry its own `subject`, or `for_each`: the COAZ framework allows fan-out only where a binding permits it, and COAZ-MCP does not.
 - A mapping with anything but exactly one envelope, an expression that fails, or a required member that resolves to nothing is a `COAZ mapping error`.
 - Server-scoped methods resolve `aud` to one server; pass `resource_id` when `aud` lists several.
 
 The token is not verified here; its claims are used as given. CEL work per expression is bounded by a cost limit.
-
-Deviation: the draft's default mapping for `completion/complete` writes `$params.ref.name` inside a CEL expression, which does not parse. This server uses `params.ref.name` and `params.ref.uri` there ([openid/authzen#816](https://github.com/openid/authzen/issues/816)).
 
 ```json
 {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **`coaz_map` rejects a `for_each` entry.** The COAZ framework now defines `for_each` fan-out for `evaluations` entries, but only where the binding permits it, and COAZ-MCP Draft 1 does not. Such a mapping is a `COAZ mapping error` instead of being sent to the PDP with `for_each` as a member. Tracks openid/authzen at `8144cbd`, where the `completion/complete` default mapping now matches what this server already used, so that deviation note is gone.
+
 ## [v0.8.0] - 2026-12-03
 
 The first release from `dyokto/mcp-opa-authz`. Adds `coaz_map`; the other five tools, their arguments, their output schemas and the Rego sandbox are what v0.7.0 shipped.

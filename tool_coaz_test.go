@@ -276,6 +276,9 @@ func TestCOAZ_MappingErrors(t *testing.T) {
 			"must be a string"},
 		"empty evaluations": {
 			`{"evaluations":{"evaluations":[]}}`, "non-empty"},
+		"for_each": {
+			`{"evaluations":{"evaluations":[{"for_each":"$[params.arguments.id]","action":{"name":"a"},"resource":{"type":"r","id":"1"}}]}}`,
+			"does not permit"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
