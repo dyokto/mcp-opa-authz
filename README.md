@@ -4,11 +4,9 @@
 
 [![ci](https://github.com/dyokto/mcp-opa-authz/actions/workflows/ci.yml/badge.svg)](https://github.com/dyokto/mcp-opa-authz/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/dyokto/mcp-opa-authz.svg)](https://pkg.go.dev/github.com/dyokto/mcp-opa-authz)
-[![Go Report Card](https://goreportcard.com/badge/github.com/dyokto/mcp-opa-authz)](https://goreportcard.com/report/github.com/dyokto/mcp-opa-authz)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
-[![Glama](https://glama.ai/mcp/servers/dyokto/mcp-opa-authz/badges/score.svg)](https://glama.ai/mcp/servers/dyokto/mcp-opa-authz)
 
-**Stop letting your agent guess at authorization.** This is an [MCP](https://modelcontextprotocol.io) server that answers "is this allowed?" from real policy code — either Rego you hand it, or the [OpenID AuthZEN 1.0](https://openid.net/specs/authorization-api-1_0.html) PDP that actually governs your system.
+**Stop letting your agent guess at authorization.** This is an [MCP](https://modelcontextprotocol.io) server that answers "is this allowed?" from real policy code: either Rego you hand it, or the [OpenID AuthZEN 1.0](https://openid.net/specs/authorization-api-1_0.html) PDP that actually governs your system.
 
 Ask a model whether Alice may delete that document and it will produce a confident, plausible, unfalsifiable answer. Give it these tools and the answer comes from the policy.
 
@@ -41,8 +39,8 @@ The [quick start](docs/quickstart.md) installs it, connects an MCP client, and a
 | --- | --- | --- |
 | `evaluate_policy` | "What does this Rego say?" Evaluated in-process by [OPA](https://www.openpolicyagent.org/). | Nothing external |
 | `authzen_evaluate` | "What does the PDP that governs this system say?" | A reachable PDP |
-| `authzen_evaluate_batch` | The same, over a list — which of these may the subject touch? | A reachable PDP |
-| `authzen_search` | "Who may…", "which resources may…", "what may…" — the PDP lists what is permitted. | A PDP with the Search APIs |
+| `authzen_evaluate_batch` | The same, over a list: which of these may the subject touch? | A reachable PDP |
+| `authzen_search` | "Who may…", "which resources may…", "what may…": the PDP lists what is permitted. | A PDP with the Search APIs |
 | `authzen_discover` | "Which endpoints does this PDP offer?" | A reachable PDP |
 | `coaz_map` | "What request does a COAZ-MCP enforcement point send for this MCP call?" | Nothing external; a PDP with `evaluate` |
 
@@ -53,7 +51,7 @@ Use `evaluate_policy` while authoring or debugging a policy you have the source 
 An agent given shell access can already run `opa eval`. What it cannot do is get an answer it is allowed to trust:
 
 - **Undefined is not false.** A Rego query with no matching rule and no default returns `[]`. Every model reads that as a deny. `evaluate_policy` returns `defined` alongside `value`, so "the policy denied" and "the policy has no opinion" stop being the same answer.
-- **A PDP that did not answer is not a deny.** AuthZEN makes `decision` a required member. A response missing it decodes into a Go `bool` as `false` — a broken PDP would look like a strict one. This server treats a missing `decision` as a failure, never as a deny. Same for a 401: that means *this server* failed to authenticate, not that the subject was denied, and the error says so.
+- **A PDP that did not answer is not a deny.** AuthZEN makes `decision` a required member. A response missing it decodes into a Go `bool` as `false`, so a broken PDP would look like a strict one. This server treats a missing `decision` as a failure, never as a deny. Same for a 401: that means *this server* failed to authenticate, not that the subject was denied, and the error says so.
 - **The policy runs in a sandbox.** Rego handed to an MCP server was written by a model, from text that may have come from a web page. OPA's `http.send` would let that policy make arbitrary HTTP requests from your laptop, and `opa.runtime()` would hand it your environment. Both are compiled out. See [Security](#security).
 - **Batch decisions carry their index.** `permit_on_first_permit` legitimately returns fewer decisions than you sent. Zipping the arrays would attach a decision to the wrong resource.
 - **An empty search is not a failed search.** `results: []` means nothing is permitted; a response with no `results` member, or a result of the wrong entity type, is an error.
@@ -126,9 +124,9 @@ Reporting a vulnerability: see [SECURITY.md](./SECURITY.md).
 
 [`examples/`](./examples/) has reference Rego policies for `evaluate_policy`:
 
-- [`rbac.rego`](./examples/rbac.rego) — role to permission mapping
-- [`abac.rego`](./examples/abac.rego) — clearance level comparison
-- [`k8s_admission.rego`](./examples/k8s_admission.rego) — admission control: required labels
+- [`rbac.rego`](./examples/rbac.rego): role to permission mapping
+- [`abac.rego`](./examples/abac.rego): clearance level comparison
+- [`k8s_admission.rego`](./examples/k8s_admission.rego): admission control, required labels
 
 ## Verifying a release
 
@@ -157,7 +155,7 @@ sha256sum -c "mcp-opa-authz-${TAG#v}-checksums.txt" --ignore-missing
 
 ## Contributing
 
-Issues and pull requests are welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md). Good first contributions: another example policy, a PDP this has not been tried against, or a gap against the AuthZEN text.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md). Good first contributions: another example policy, a PDP this has not been tried against, or a gap against the AuthZEN text.
 
 This repo is the merge of the former `0-draft/mcp-opa` and `0-draft/mcp-authzen`. Both histories are preserved here.
 
