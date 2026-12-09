@@ -11,7 +11,7 @@ export default {
     'mcp-opa-authz gives an agent tools that answer "is this allowed?" from policy code: evaluate_policy runs Rego in-process with OPA and its network built-ins removed, and the AuthZEN tools ask the PDP that governs your system. A PDP that did not answer is reported as an error, never as a deny.',
   facts: ['Go', 'one static binary', 'MCP stdio', 'Apache-2.0'],
   status: {
-    label: 'Pre-1.0 (v0.8.0).',
+    label: 'Pre-1.0 (v0.8.1).',
     text: 'Tool arguments and result fields may change before 1.0. Fixes land in the next tag and are not backported.',
   },
   primaryDoc: { slug: 'tools', label: 'Tools' },
