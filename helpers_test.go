@@ -37,9 +37,11 @@ func resultText(t *testing.T, res *mcp.CallToolResult) string {
 	t.Helper()
 	if res == nil {
 		t.Fatal("nil result")
+		return ""
 	}
 	if len(res.Content) == 0 {
 		t.Fatal("empty result content")
+		return ""
 	}
 	tc, ok := mcp.AsTextContent(res.Content[0])
 	if !ok {
