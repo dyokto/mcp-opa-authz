@@ -15,6 +15,9 @@ Ask a model whether Alice may delete that document and it will produce a confide
   <img alt="An MCP tools/call to evaluate_policy over stdio with examples/rbac.rego: bob writing is defined and false, the trace shows bob resolving to viewer, viewer granting only read, and line 25 failing on write equals read; alice, an editor, gets true" src="demo/demo-light.gif" width="800">
 </picture>
 
+> [!IMPORTANT]
+> mcp-opa-authz is before 1.0: tool arguments, tool results and environment variables may change between minor releases.
+
 ```bash
 brew install kanywst/tap/mcp-opa-authz
 # or, without Homebrew:
