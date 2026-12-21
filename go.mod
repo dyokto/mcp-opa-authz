@@ -5,10 +5,10 @@ go 1.26.6
 toolchain go1.26.12
 
 require (
-	cel.dev/cel-go v0.33.4
+	cel.dev/cel-go v0.33.5
 	github.com/google/jsonschema-go v0.4.4
-	github.com/mark3labs/mcp-go v1.8.0
-	github.com/open-policy-agent/opa v1.23.2
+	github.com/mark3labs/mcp-go v1.10.0
+	github.com/open-policy-agent/opa v1.23.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	google.golang.org/protobuf v1.36.12
 )
@@ -43,6 +43,7 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 )
