@@ -6,7 +6,7 @@
 make smoke
 ```
 
-Builds the binary, stands up a fake AuthZEN PDP, drives one real MCP stdio session through all five tools, and asserts each answered — including that `http.send` is still rejected. No MCP client and no real PDP needed.
+Builds the binary, stands up a fake AuthZEN PDP, drives one real MCP stdio session through every tool except `coaz_map`, and checks each answer, including that `http.send` is rejected. No MCP client and no real PDP needed.
 
 ## Container
 

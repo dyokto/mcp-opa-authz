@@ -6,9 +6,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/dyokto/mcp-opa-authz.svg)](https://pkg.go.dev/github.com/dyokto/mcp-opa-authz)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-**Stop letting your agent guess at authorization.** This is an [MCP](https://modelcontextprotocol.io) server that answers "is this allowed?" from real policy code: either Rego you hand it, or the [OpenID AuthZEN 1.0](https://openid.net/specs/authorization-api-1_0.html) PDP that actually governs your system.
-
-Ask a model whether Alice may delete that document and it will produce a confident, plausible, unfalsifiable answer. Give it these tools and the answer comes from the policy.
+mcp-opa-authz is an [MCP](https://modelcontextprotocol.io) server that lets an agent check authorization against policy instead of guessing. It evaluates Rego you give it, or asks an [OpenID AuthZEN 1.0](https://openid.net/specs/authorization-api-1_0.html) policy decision point (PDP).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
@@ -17,6 +15,8 @@ Ask a model whether Alice may delete that document and it will produce a confide
 
 > [!IMPORTANT]
 > mcp-opa-authz is before 1.0: tool arguments, tool results and environment variables may change between minor releases.
+
+## Install
 
 ```bash
 brew install kanywst/tap/mcp-opa-authz
@@ -36,7 +36,7 @@ claude mcp add opa-authz \
 
 The [quick start](docs/quickstart.md) installs it, connects an MCP client, and asks `evaluate_policy` for one denied and one allowed answer without a model. Docs site: <https://dyokto.github.io/mcp-opa-authz/>. Also listed on [Glama](https://glama.ai/mcp/servers/dyokto/mcp-opa-authz).
 
-## Two layers, same question
+## Tools
 
 | Tool | Answers | Needs |
 | --- | --- | --- |
@@ -47,65 +47,14 @@ The [quick start](docs/quickstart.md) installs it, connects an MCP client, and a
 | `authzen_discover` | "Which endpoints does this PDP offer?" | A reachable PDP |
 | `coaz_map` | "What request does a COAZ-MCP enforcement point send for this MCP call?" | Nothing external; a PDP with `evaluate` |
 
-Use `evaluate_policy` while authoring or debugging a policy you have the source of. Use `authzen_evaluate` when the decision has to come from production, not from a policy pasted into the chat. The server's MCP instructions tell the model the same thing, so it usually picks correctly on its own.
+Use `evaluate_policy` to write or debug a policy you have the source of, and `authzen_evaluate` when the decision has to come from the PDP your system uses. [docs/tools.md](docs/tools.md) has every parameter and result.
 
-## What makes this different from `opa eval` in a shell tool
+## What the answers mean
 
-An agent given shell access can already run `opa eval`. What it cannot do is get an answer it is allowed to trust:
-
-- **Undefined is not false.** A Rego query with no matching rule and no default returns `[]`. Every model reads that as a deny. `evaluate_policy` returns `defined` alongside `value`, so "the policy denied" and "the policy has no opinion" stop being the same answer.
-- **A PDP that did not answer is not a deny.** AuthZEN makes `decision` a required member. A response missing it decodes into a Go `bool` as `false`, so a broken PDP would look like a strict one. This server treats a missing `decision` as a failure, never as a deny. Same for a 401: that means *this server* failed to authenticate, not that the subject was denied, and the error says so.
-- **The policy runs in a sandbox.** Rego handed to an MCP server was written by a model, from text that may have come from a web page. OPA's `http.send` would let that policy make arbitrary HTTP requests from your laptop, and `opa.runtime()` would hand it your environment. Both are compiled out. See [Security](#security).
-- **Batch decisions carry their index.** `permit_on_first_permit` legitimately returns fewer decisions than you sent. Zipping the arrays would attach a decision to the wrong resource.
-- **An empty search is not a failed search.** `results: []` means nothing is permitted; a response with no `results` member, or a result of the wrong entity type, is an error.
-
-## Demo
-
-Debugging a policy that is denying when it should not:
-
-```text
-> Why is bob getting denied on doc-1? Here's the policy and the input.
-
-  evaluate_policy(rego=…, query="data.rbac.allow", input_json=…, trace=true)
-
-  {
-    "defined": true,
-    "value": false,
-    "printed": ["checking roles for bob"],
-    "trace": [
-      "policy.rego:16     | Enter data.rbac.allow",
-      …
-      "policy.rego:17     | | Eval internal.print([__local8__, __local9__])",
-      "policy.rego:18     | | Eval __local10__ = input.user",
-      "policy.rego:18     | | Unify __local10__ = input.user",
-      "policy.rego:18     | | Unify \"bob\" = __local10__",
-      "policy.rego:18     | | Eval role = data.rbac.roles[__local10__][__local0__]",
-      …
-      "policy.rego:18     | | Fail role = data.rbac.roles[__local10__][__local0__]",
-      …
-      "policy.rego:3      | Enter data.rbac.allow",
-      "policy.rego:3      | | Eval true",
-      "policy.rego:3      | | Unify true = _",
-      "policy.rego:3      | | Exit data.rbac.allow early",
-      …
-    ]
-  }
-
-Line 18 fails on `roles["bob"]`: bob has no entry in `roles` at all, so the
-rule body never reaches the permission check and the `default` on line 3
-answers. Adding "bob": {"viewer"} fixes it.
-```
-
-Then confirming against the PDP that actually runs:
-
-```text
-> Does production agree?
-
-  authzen_evaluate(subject={"type":"user","id":"bob"}, …)
-
-  { "decision": false, "context": { "reason": "no role binding" },
-    "request_id": "3f9c…", "pdp_url": "https://pdp.internal/access/v1/evaluation" }
-```
+- `evaluate_policy` returns `defined` alongside `value`. A query that matches no rule is `defined: false`: the policy has no answer, which is not a deny.
+- A PDP response without `decision` is an error, not a deny. So is a 401, which means this server failed to authenticate to the PDP.
+- A batch with `permit_on_first_permit` or `deny_on_first_deny` can return fewer decisions than you sent, so each decision carries the index of its request.
+- `results: []` from a search means nothing is permitted. A response with no `results`, or with a result of the wrong entity type, is an error.
 
 ## Documentation
 
@@ -119,7 +68,7 @@ Then confirming against the PDP that actually runs:
 
 ## Security
 
-`evaluate_policy` runs model-written Rego with `http.send`, `net.lookup_ip_addr` and `opa.runtime` removed, and the PDP client refuses redirects and caps what it reads. [docs/sandbox.md](docs/sandbox.md) has the details.
+`evaluate_policy` runs Rego that a model may have written from untrusted text, so `http.send`, `net.lookup_ip_addr` and `opa.runtime` are removed. The PDP client refuses redirects and caps what it reads. [docs/sandbox.md](docs/sandbox.md) has the details.
 
 Reporting a vulnerability: see [SECURITY.md](./SECURITY.md).
 
@@ -133,7 +82,7 @@ Reporting a vulnerability: see [SECURITY.md](./SECURITY.md).
 
 ## Verifying a release
 
-Releases ship a `cosign`-signed checksum file (Sigstore keyless via GitHub OIDC) and a CycloneDX SBOM per archive. The signature and its certificate travel together in one Sigstore bundle, `*-checksums.txt.sigstore.json`.
+Each release has a checksum file signed with cosign and a CycloneDX SBOM per archive. The container image is not signed.
 
 ```bash
 TAG=v0.8.1
@@ -158,9 +107,7 @@ sha256sum -c "mcp-opa-authz-${TAG#v}-checksums.txt" --ignore-missing
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md). Good first contributions: another example policy, a PDP this has not been tried against, or a gap against the AuthZEN text.
-
-This repo is the merge of the former `0-draft/mcp-opa` and `0-draft/mcp-authzen`. Both histories are preserved here.
+See [CONTRIBUTING.md](./CONTRIBUTING.md). Another example policy, a PDP this has not been tried against, or a gap against the AuthZEN text is a good first contribution.
 
 ## License
 

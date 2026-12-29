@@ -10,4 +10,4 @@
 | `MCP_MAX_ARG_BYTES` | `1048576` | Per-argument size limit. |
 | `MCP_OPA_ALLOW_NETWORK_BUILTINS` | `false` | Re-enable the network built-ins. See [Sandbox and PDP client](sandbox.md). |
 
-A malformed value stops the server at startup rather than being silently replaced by the default — a bound an operator believes is in place should be in place.
+A malformed value stops the server at startup; it is not replaced by the default.
