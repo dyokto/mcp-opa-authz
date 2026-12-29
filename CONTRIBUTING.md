@@ -34,9 +34,8 @@ CI runs all of the above plus `govulncheck`, `osv-scanner` and `actionlint`. Get
 ## Good first contributions
 
 - **Another example policy** in `examples/`. Each one carries a header comment with its query and a sample input.
-- **A PDP this has not been tried against.** If `authzen_evaluate` works — or doesn't — against a PDP not mentioned in the README, that is worth an issue either way.
+- **A PDP this has not been tried against.** If you try `authzen_evaluate` against a PDP not listed in [docs/running.md](docs/running.md), open an issue whether it works or not.
 - **A gap against the [AuthZEN 1.0 final text](https://openid.net/specs/authorization-api-1_0.html).** Member names and request shapes are normative; a mismatch is a real bug even when both sides still parse.
-- **The Search APIs.** Subject, resource and action search are specified and not implemented here.
 
 ## Things worth knowing before you change the code
 
