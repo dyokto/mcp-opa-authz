@@ -1,4 +1,6 @@
-<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/mcp-opa-authz.png" width="96" alt="mcp-opa-authz">
+<!-- site:skip -->
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/mcp-opa-authz.png" alt="mcp-opa-authz" width="150" align="right">
+<!-- /site:skip -->
 
 # mcp-opa-authz
 
