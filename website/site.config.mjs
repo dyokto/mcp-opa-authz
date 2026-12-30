@@ -4,6 +4,7 @@ export default {
   owner: 'dyokto',
   name: 'mcp-opa-authz',
   license: 'Apache-2.0',
+  css: './src/styles/site.css',
   description:
     'An MCP server that answers authorization questions for LLM agents from Rego evaluated in-process by OPA, or from an OpenID AuthZEN 1.0 PDP.',
   tagline: ['Ask the policy,', 'not the model.'],
