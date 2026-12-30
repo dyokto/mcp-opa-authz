@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -198,10 +199,77 @@ func TestDo_BoundsResponseSize(t *testing.T) {
 	var out evaluationResponse
 	_, err := client.postJSON(context.Background(), cfg.PDPURL, evaluationRequest{}, &out)
 	if err == nil {
-		t.Fatal("expected the truncated body to fail decoding")
+		t.Fatal("expected an oversized body to fail")
 	}
-	if !strings.Contains(err.Error(), "not valid AuthZEN JSON") {
-		t.Fatalf("error = %v", err)
+	if !strings.Contains(err.Error(), "byte limit") || !strings.Contains(err.Error(), envPDPMaxBytes) {
+		t.Fatalf("error = %v, want it to name the byte limit and %s", err, envPDPMaxBytes)
+	}
+}
+
+// A body of exactly the cap is a legitimate answer; reading one byte past the
+// cap to detect overflow must not reject it.
+func TestDo_AcceptsResponseAtExactLimit(t *testing.T) {
+	const body = `{"decision":true}`
+	pdp, _ := rawPDP(t, http.StatusOK, body)
+	cfg, _ := clientFor(pdp.URL, pathEvaluation)
+	cfg.PDPMaxBytes = int64(len(body))
+	client := newPDPClient(cfg)
+
+	var out evaluationResponse
+	if _, err := client.postJSON(context.Background(), cfg.PDPURL, evaluationRequest{}, &out); err != nil {
+		t.Fatalf("a body of exactly %d bytes was rejected: %v", len(body), err)
+	}
+	if out.Decision == nil || !*out.Decision {
+		t.Fatalf("decision = %v, want true", out.Decision)
+	}
+}
+
+// A non-200 answer keeps its status even when the body is over the cap: the
+// callers branch on it (404 tries the next metadata URL, 401 and 5xx are not
+// cached), and the byte-limit error would hide it.
+func TestDo_OversizeBodyKeepsNon200Status(t *testing.T) {
+	for _, status := range []int{http.StatusNotFound, http.StatusUnauthorized, http.StatusBadGateway} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			pdp, _ := rawPDP(t, status, strings.Repeat("x", 4096))
+			cfg, _ := clientFor(pdp.URL, pathEvaluation)
+			cfg.PDPMaxBytes = 1024
+			client := newPDPClient(cfg)
+
+			var out evaluationResponse
+			_, err := client.postJSON(context.Background(), cfg.PDPURL, evaluationRequest{}, &out)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !isStatus(err, status) {
+				t.Fatalf("error = %v, want HTTP status %d to survive", err, status)
+			}
+			if strings.Contains(err.Error(), "byte limit") {
+				t.Fatalf("error = %v, a non-200 answer must report its status", err)
+			}
+		})
+	}
+}
+
+// An oversized metadata document is a local setting problem, not the PDP
+// saying it has no metadata, so it must not be cached as "no metadata".
+func TestUsableMetadata_DoesNotCacheOversizeResponse(t *testing.T) {
+	var hits atomic.Int32
+	pdp, _ := fakePDP(t, func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(strings.Repeat("x", 4096)))
+	})
+	cfg, _ := clientFor(pdp.URL, pathEvaluation)
+	cfg.PDPMaxBytes = 1024
+	client := newPDPClient(cfg)
+
+	for i := 1; i <= 2; i++ {
+		if got := client.usableMetadata(context.Background(), pdp.URL); got != nil {
+			t.Fatalf("call %d: metadata = %v, want nil", i, got)
+		}
+		if n := int(hits.Load()); n != i {
+			t.Fatalf("after call %d the PDP was asked %d times; an oversize answer must not be cached", i, n)
+		}
 	}
 }
 

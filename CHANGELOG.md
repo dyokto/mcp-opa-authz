@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **A PDP response over `AUTHZEN_PDP_MAX_RESPONSE_BYTES` now says so**, instead of failing as invalid JSON.
+
 ## [v0.8.1] - 2026-12-09
 
 Three fixes. The tools, their arguments and their output schemas are what v0.8.0 shipped.
