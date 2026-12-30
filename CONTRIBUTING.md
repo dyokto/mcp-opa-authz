@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for looking. This is a small, focused server; the bar for a change is that it makes an authorization answer more trustworthy, not that it adds a feature.
+This server is kept small. Changes that make its authorization answers more trustworthy are preferred over new features.
 
 ## Setup
 
-You need Go (the version in `go.mod`), `make`, and — for `make smoke` — `jq` and `python3`.
+You need Go (the version in `go.mod`), `make`, and for `make smoke` also `jq` and `python3`.
 
 ```bash
 git clone https://github.com/dyokto/mcp-opa-authz.git
@@ -13,7 +13,7 @@ make test
 make smoke
 ```
 
-## The loop
+## Checks
 
 ```bash
 make fmt          # gofmt -s
@@ -29,49 +29,28 @@ Run one test:
 go test -race -run TestEvaluate_MissingDecisionIsAnErrorNotADeny -v ./...
 ```
 
-CI runs all of the above plus `govulncheck`, `osv-scanner` and `actionlint`. Get `make lint && make test && make smoke` green locally and CI will almost certainly agree.
+CI runs all of the above plus `govulncheck`, `osv-scanner` and `actionlint`. Run `make lint && make test && make smoke` locally before you open a PR.
 
 ## Good first contributions
 
-- **Another example policy** in `examples/`. Each one carries a header comment with its query and a sample input.
-- **A PDP this has not been tried against.** If you try `authzen_evaluate` against a PDP not listed in [docs/running.md](docs/running.md), open an issue whether it works or not.
-- **A gap against the [AuthZEN 1.0 final text](https://openid.net/specs/authorization-api-1_0.html).** Member names and request shapes are normative; a mismatch is a real bug even when both sides still parse.
+- Another example policy in `examples/`. Each one carries a header comment with its query and a sample input.
+- A PDP this has not been tried against. If you try `authzen_evaluate` against a PDP not listed in [docs/running.md](docs/running.md), open an issue whether it works or not.
+- A gap against the [AuthZEN 1.0 final text](https://openid.net/specs/authorization-api-1_0.html). Member names and request shapes are normative; a mismatch is a real bug even when both sides still parse.
 
 ## Things worth knowing before you change the code
 
-These are the invariants the tests exist to protect. Breaking one is not a refactor.
+The tests protect these rules.
 
-**A failure is never a deny.** `evaluationResponse.Decision` is a `*bool` on purpose: AuthZEN makes the member required, so a response without it means the PDP did not answer. Decoded into a plain `bool` it would arrive as `false`, and a broken PDP would be indistinguishable from a strict one. Every path that produces a decision has to keep these separate — including HTTP status handling, where `401` means *this server* failed to authenticate.
-
-**Tool handlers return `error == nil`.** Every user-facing failure goes back as `mcp.NewToolResultError` with a nil Go error. A non-nil error surfaces as a transport fault and the model never sees the message. The tests assert `res.IsError`, never a non-nil error.
-
-**Batch decisions carry an explicit index.** `deny_on_first_deny` and `permit_on_first_permit` legitimately return fewer decisions than there were entries, and the result reports `truncated`. Zipping the two arrays positionally would silently attach a decision to the wrong resource.
-
-**The Rego sandbox is load-bearing.** `evaluate_policy` compiles source that came from a model and runs it in this process. `opa_capabilities.go` removes `http.send`, `net.lookup_ip_addr` and `opa.runtime`. Widening that set, bypassing `cfg.capabilities()`, or dropping the evaluation deadline is a security change and needs to be argued for as one.
-
-**Everything echoed to the model is bounded.** PDP response bodies, error snippets, traces. A new path that quotes untrusted text needs a cap.
-
-**Entities go to the PDP byte for byte.** Subject, action, resource and context stay as `json.RawMessage`. A decode/re-encode round trip reorders members and turns integers into floats, and a policy keyed on either would then answer a different question.
+- A failure is never reported as a deny. `evaluationResponse.Decision` is a `*bool` because AuthZEN makes the member required, so a response without it means the PDP did not answer. A plain `bool` would decode it as `false`. Every path that produces a decision has to keep the two apart, including HTTP status handling: `401` means *this server* failed to authenticate.
+- Tool handlers return `error == nil`. Every user-facing failure goes back as `mcp.NewToolResultError` with a nil Go error. A non-nil error surfaces as a transport fault and the model never sees the message. The tests assert `res.IsError`, never a non-nil error.
+- Batch decisions carry an explicit index. `deny_on_first_deny` and `permit_on_first_permit` can return fewer decisions than there were entries, and the result reports `truncated`. Do not match the two arrays by position, which could attach a decision to the wrong resource.
+- `evaluate_policy` compiles source that came from a model and runs it in this process. `opa_capabilities.go` removes `http.send`, `net.lookup_ip_addr` and `opa.runtime`. Widening that set, bypassing `cfg.capabilities()`, or dropping the evaluation deadline is a security change, and the PR has to justify it as one.
+- Everything echoed to the model is bounded: PDP response bodies, error snippets, traces. A new path that quotes untrusted text needs a cap.
+- Entities go to the PDP byte for byte. Subject, action, resource and context stay as `json.RawMessage`. A decode/re-encode round trip reorders members and turns integers into floats, which can change the answer of a policy that depends on either.
 
 ## Structure
 
-Flat `package main`. One tool per `tool_*.go`, registered from `main.go`; shared machinery in `config.go`, `args.go`, `authzen.go`, `opa_capabilities.go`. Adding a tool means a new sibling file and one more `register…` call — not a package hierarchy.
-
-Flat on purpose. A single-binary MCP server does not need `cmd/`, `internal/` or `pkg/`.
-
-```text
-main.go               server bootstrap, CLI, tool registration
-config.go             environment, bounds, defaults
-args.go               tool argument decoding
-tool_opa.go           evaluate_policy
-opa_capabilities.go   the Rego sandbox
-authzen.go            AuthZEN 1.0 wire types and PDP client
-tool_authzen.go       authzen_evaluate, _batch, _discover
-tool_authzen_search.go  authzen_search
-coaz.go               COAZ-MCP mappings and CEL evaluation
-tool_coaz.go          coaz_map
-scripts/smoke.sh      end-to-end MCP session
-```
+The code is a flat `package main`, with no `cmd/`, `internal/` or `pkg/`. Tools live in `tool_*.go` files and are registered from `main.go`. To add a tool, add a new `tool_*.go` file and one more `register…` call.
 
 ## Pull requests
 
@@ -80,7 +59,7 @@ scripts/smoke.sh      end-to-end MCP session
 - Commit messages in English, conventional-commits style: `feat(authzen): …`, `fix: …`, `docs: …`, `chore(deps): …`.
 - Update `CHANGELOG.md` under `## Unreleased` if the change is user-visible.
 
-A `Claude review` job comments on pull requests from this repository. It reviews; it does not gate. A red run means the review did not happen, not that the code is wrong.
+A `Claude review` job comments on pull requests from this repository. It does not block a merge. A red run means the review did not happen; it says nothing about the code.
 
 ## Reporting security issues
 

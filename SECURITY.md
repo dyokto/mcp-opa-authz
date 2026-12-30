@@ -19,7 +19,7 @@ Pre-1.0. Fixes land on `main` and in the next tag rather than being backported.
 
 ## Threat model
 
-This server is launched as a subprocess by an MCP client and speaks JSON-RPC over stdio. Two things about that shape drive everything below:
+This server is launched as a subprocess by an MCP client and speaks JSON-RPC over stdio. Two facts shape the threat model:
 
 1. **Tool arguments are attacker-influenceable.** They are composed by a language model, from context that may include a web page, a repository, an issue comment, or a document. Treat every argument as untrusted input, not as operator configuration.
 2. **The process holds real credentials.** `AUTHZEN_PDP_TOKEN` is in its environment, and it runs inside whatever network boundary the developer's machine or CI runner sits behind.
@@ -34,7 +34,7 @@ This server is launched as a subprocess by an MCP client and speaks JSON-RPC ove
 
 **Resource exhaustion from a hostile PDP.** Responses are read through a byte cap (`AUTHZEN_PDP_MAX_RESPONSE_BYTES`), and every request is bounded by `AUTHZEN_PDP_TIMEOUT`.
 
-**Untrusted text flooding the model's context.** PDP error bodies are truncated to 512 bytes. Everything an evaluated policy can put into a tool result is capped: `print()` at 200 lines of 1 KiB each, the trace at 4000 events and 200 lines of 1 KiB, the query result at 256 KiB encoded. `print()` and the trace are bounded where they are *collected*, not only where they are rendered — a cap applied at the end limits the response while the buffer grows for the whole evaluation budget.
+**Untrusted text flooding the model's context.** PDP error bodies are truncated to 512 bytes. Everything an evaluated policy can put into a tool result is capped: `print()` at 200 lines of 1 KiB each, the trace at 4000 events and 200 lines of 1 KiB, the query result at 256 KiB encoded. `print()` and the trace are bounded where they are *collected*, not only where they are rendered, because a cap applied at the end would let the buffer grow for the whole evaluation.
 
 **A non-answer being reported as a deny.** AuthZEN makes `decision` a required member, so a response omitting it means the PDP failed, not that access was denied. The distinction is preserved throughout, including for `401` and `403`, which describe *this server's* authentication to the PDP and not the subject's access.
 
@@ -42,7 +42,7 @@ This server is launched as a subprocess by an MCP client and speaks JSON-RPC ove
 
 ### What is not defended against
 
-**The endpoint you point it at.** `pdp_url` is deliberately allowed to name a private address — a local PDP on `127.0.0.1:8181` is the common case, and blocking loopback would break the primary use. If your threat model requires an allowlist, run the server behind an egress proxy.
+**The endpoint you point it at.** `pdp_url` is deliberately allowed to name a private address. A local PDP on `127.0.0.1:8181` is the common case, and blocking loopback would break the primary use. If your threat model requires an allowlist, run the server behind an egress proxy.
 
 **Decisions your PDP gets wrong.** This forwards a question and reports the answer.
 
