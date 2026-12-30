@@ -4,12 +4,17 @@
 
 | Built-in | Why |
 | --- | --- |
-| `http.send` | Arbitrary HTTP from wherever the server runs — a laptop or CI runner, inside whatever network boundary that sits behind. It is the whole SSRF surface, and it contradicts the tool's own description. |
-| `net.lookup_ip_addr` | Enough to exfiltrate `input` one DNS label at a time, with no port reachable. |
+| `http.send` | Lets a policy send arbitrary HTTP from wherever the server runs, such as a laptop or CI runner inside a private network (SSRF). |
+| `net.lookup_ip_addr` | Can exfiltrate `input` through DNS lookups, with no port reachable. |
 | `opa.runtime` | Returns the runtime configuration, including the process environment and every credential in it. |
 
-Time, JWT, UUID and random built-ins are untouched — those appear in real authorization policies. A policy using a removed built-in fails to compile with a message naming it, and pointing at `MCP_OPA_ALLOW_NETWORK_BUILTINS` for the cases where you genuinely want it.
+Time, JWT, UUID and random built-ins are kept, because real authorization policies use them. A policy using a removed built-in fails to compile with a message naming it. The message points at `MCP_OPA_ALLOW_NETWORK_BUILTINS`, which turns them back on.
 
-The PDP client is constrained too: `pdp_url` must be an absolute `http(s)` URL with a host and no userinfo, redirects are refused rather than followed with the `Authorization` header attached, responses are read through a byte cap, and PDP error bodies are truncated before they reach the model's context.
+The PDP client is restricted too:
+
+- `pdp_url` must be an absolute `http(s)` URL with a host and no userinfo.
+- Redirects are refused, so the `Authorization` header is never sent to another host.
+- Responses are read through a byte cap.
+- PDP error bodies are truncated before they reach the model's context.
 
 Reporting a vulnerability: see [SECURITY.md](../SECURITY.md).

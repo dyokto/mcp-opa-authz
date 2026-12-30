@@ -8,7 +8,7 @@ Reference Rego policies for `evaluate_policy`. Each carries a header comment wit
 | [`abac.rego`](./abac.rego) | Attribute-based: clearance level comparison | `data.abac.allow` |
 | [`k8s_admission.rego`](./k8s_admission.rego) | Admission control: required labels | `data.k8s.admission.violation` |
 
-All three are Rego v1 — rule bodies use `if`, multi-value rules use `contains`. Pass `rego_version: "v0"` if you are debugging a pre-OPA-1.0 policy of your own.
+All three are Rego v1: rule bodies use `if`, multi-value rules use `contains`. Pass `rego_version: "v0"` if you are debugging a pre-OPA-1.0 policy of your own.
 
 ## In a session
 
@@ -16,13 +16,13 @@ All three are Rego v1 — rule bodies use `if`, multi-value rules use `contains`
 claude mcp add opa-authz -- mcp-opa-authz
 ```
 
-Then ask for what you actually want to know:
+Then ask a question:
 
 > Evaluate examples/rbac.rego for alice trying to delete doc-1. Why does it answer that?
 
-The model reads the file, picks `data.rbac.allow`, sends `{"user":"alice","action":"delete","resource":"doc-1"}`, and reads back the decision. Adding "why" gets it to pass `trace: true`, which returns the evaluation trace — usually enough to see which rule body failed.
+The model reads the file, picks `data.rbac.allow`, sends `{"user":"alice","action":"delete","resource":"doc-1"}`, and reads back the decision. Adding "why" gets it to pass `trace: true`, which returns the evaluation trace. That is usually enough to see which rule body failed.
 
-Note the difference between `"defined": true, "value": false` and `"defined": false`. The first is a deny; the second means nothing matched and there was no default, which is a different bug.
+`"defined": true, "value": false` is a deny. `"defined": false` means nothing matched and there was no default.
 
 ## Over stdio, by hand
 
@@ -53,4 +53,4 @@ Keep stdin open until the reply arrives: when stdin closes, the server cancels c
 
 ## Against a real PDP
 
-The same question, asked of the PDP that actually governs a system, needs `AUTHZEN_PDP_URL` set and uses `authzen_evaluate`. [`opa-authzen-plugin`](https://github.com/dyokto/opa-authzen-plugin) serves these same policies over the AuthZEN API if you want to compare the two answers directly — which is the point of having both tools in one server.
+To ask a running PDP the same question, set `AUTHZEN_PDP_URL` and use `authzen_evaluate`. [`opa-authzen-plugin`](https://github.com/dyokto/opa-authzen-plugin) serves these same policies over the AuthZEN API if you want to compare the two answers.
