@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -299,17 +300,37 @@ func (c *pdpClient) do(req *http.Request) ([]byte, error) {
 
 	// AuthZEN responses are a few hundred bytes. The cap is here so a
 	// misbehaving or hostile endpoint cannot stream this process out of memory.
-	raw, err := io.ReadAll(io.LimitReader(res.Body, c.cfg.PDPMaxBytes))
+	// One byte past the cap is read so that a body of exactly the cap is
+	// told apart from a longer one that was cut.
+	readLimit := c.cfg.PDPMaxBytes
+	if readLimit < math.MaxInt64 {
+		readLimit++
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, readLimit))
 	if err != nil {
 		return nil, pdpErrorf("failed to read PDP response: %v", err)
 	}
+	over := int64(len(raw)) > c.cfg.PDPMaxBytes
+	if over {
+		raw = raw[:c.cfg.PDPMaxBytes]
+	}
 
 	if res.StatusCode != http.StatusOK {
+		// The status is what callers branch on (404 tries the next metadata
+		// URL, 401 and 5xx are not cached), so it is kept even when the body
+		// was cut at the cap; only the snippet is affected.
 		return nil, &errPDP{
 			msg: fmt.Sprintf("PDP returned HTTP %d: %s%s",
 				res.StatusCode, snippet(raw), statusHint(res.StatusCode)),
 			status: res.StatusCode,
 		}
+	}
+	if over {
+		// status stays 0: this is a local setting, not an answer about the
+		// PDP's layout, so usableMetadata must not cache it as "no metadata".
+		return nil, pdpErrorf(
+			"PDP response is over the %d byte limit; raise %s if the PDP legitimately answers with more",
+			c.cfg.PDPMaxBytes, envPDPMaxBytes)
 	}
 	if err := checkRequestIDEcho(req.Header.Get("X-Request-ID"), res.Header.Values("X-Request-ID")); err != nil {
 		return nil, err
