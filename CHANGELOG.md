@@ -6,9 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v0.8.2] - 2026-12-31
+
+One fix and dependency updates.
+
 ### Fixed
 
-- **A PDP response over `AUTHZEN_PDP_MAX_RESPONSE_BYTES` now says so**, instead of failing as invalid JSON.
+- **A PDP response over `AUTHZEN_PDP_MAX_RESPONSE_BYTES` now says so**, instead of failing as invalid JSON. (#115)
+
+### Changed
+
+- OPA 1.23.3, cel-go 0.33.5, mcp-go 1.10.0.
 
 ## [v0.8.1] - 2026-12-09
 
@@ -268,7 +276,8 @@ The first release since the `mcp-opa` / `mcp-authzen` merge. It brings the AuthZ
 
 First release after merging `0-draft/mcp-opa` and `0-draft/mcp-authzen` into one binary. Two tools, `evaluate_policy` and `authzen_evaluate`, over MCP stdio.
 
-[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.2...HEAD
+[v0.8.2]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.1...v0.8.2
 [v0.8.1]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.0...v0.8.1
 [v0.8.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.6.3...v0.7.0
