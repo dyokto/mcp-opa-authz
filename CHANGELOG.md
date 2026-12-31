@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- **`AUTHZEN_PDP_TOKEN` is sent only to the origin of `AUTHZEN_PDP_URL`.** It used to go to any host named in `pdp_url`. If you set the token without `AUTHZEN_PDP_URL`, set both.
+
 ## [v0.8.2] - 2026-12-31
 
 One fix and dependency updates.

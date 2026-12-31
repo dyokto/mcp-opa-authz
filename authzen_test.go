@@ -63,6 +63,7 @@ func TestSetAuth(t *testing.T) {
 		t.Run(token, func(t *testing.T) {
 			cfg := testConfig()
 			cfg.PDPToken = token
+			cfg.PDPURL = "https://pdp.example.com/access/v1/evaluation"
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://pdp.example.com/", http.NoBody)
 			if err != nil {
 				t.Fatal(err)
@@ -70,6 +71,38 @@ func TestSetAuth(t *testing.T) {
 			newPDPClient(cfg).setAuth(req)
 			if got := req.Header.Get("Authorization"); got != want {
 				t.Fatalf("Authorization = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestSetAuth_OnlyToTheConfiguredOrigin(t *testing.T) {
+	const configured = "https://pdp.example.com/access/v1/evaluation"
+	cases := []struct {
+		configured, target string
+		sent               bool
+	}{
+		{configured, "https://pdp.example.com/access/v1/search/subject", true},
+		{configured, "https://PDP.example.com:443/", true},
+		{configured, "https://evil.example.com/", false},
+		{configured, "https://pdp.example.com.evil.example/", false},
+		{configured, "https://pdp.example.com:8443/", false},
+		{configured, "http://pdp.example.com/", false},
+		{configured, "http://pdp.example.com:443/", false},
+		{"", "https://pdp.example.com/", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.configured+" to "+tc.target, func(t *testing.T) {
+			cfg := testConfig()
+			cfg.PDPToken = "s3cret"
+			cfg.PDPURL = tc.configured
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, tc.target, http.NoBody)
+			if err != nil {
+				t.Fatal(err)
+			}
+			newPDPClient(cfg).setAuth(req)
+			if got := req.Header.Get("Authorization") != ""; got != tc.sent {
+				t.Fatalf("token sent = %v, want %v", got, tc.sent)
 			}
 		})
 	}

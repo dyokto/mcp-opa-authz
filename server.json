@@ -24,7 +24,7 @@
         },
         {
           "name": "AUTHZEN_PDP_TOKEN",
-          "description": "Authorization header value for the PDP. A value with no scheme is sent as \"Bearer <token>\".",
+          "description": "Authorization header value for the PDP. A value with no scheme is sent as \"Bearer <token>\". Sent only to the origin of AUTHZEN_PDP_URL.",
           "isRequired": false,
           "isSecret": true,
           "format": "string"

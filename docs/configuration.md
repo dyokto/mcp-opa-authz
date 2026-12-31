@@ -3,7 +3,7 @@
 | Variable | Default | Description |
 | --- | --- | --- |
 | `AUTHZEN_PDP_URL` | _(unset)_ | Default Access Evaluation endpoint. |
-| `AUTHZEN_PDP_TOKEN` | _(unset)_ | `Authorization` header value. A value with no scheme is sent as `Bearer <token>`. |
+| `AUTHZEN_PDP_TOKEN` | _(unset)_ | `Authorization` header value. A value with no scheme is sent as `Bearer <token>`. Sent only to the origin of `AUTHZEN_PDP_URL`. |
 | `AUTHZEN_PDP_TIMEOUT` | `10s` | Per-request timeout. |
 | `AUTHZEN_PDP_MAX_RESPONSE_BYTES` | `1048576` | Response read limit. A longer response fails with an error that names this setting. |
 | `MCP_OPA_EVAL_TIMEOUT` | `5s` | Wall-clock limit on one Rego evaluation, and on evaluating one COAZ mapping. |

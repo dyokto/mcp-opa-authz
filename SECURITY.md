@@ -30,7 +30,7 @@ This server is launched as a subprocess by an MCP client and speaks JSON-RPC ove
 
 **Unbounded evaluation.** A Rego evaluation runs under `MCP_OPA_EVAL_TIMEOUT` (5s default). Without it, one expensive comprehension wedges the server for the life of the session.
 
-**The `pdp_url` argument as an SSRF primitive.** A model-supplied endpoint must be an absolute `http`/`https` URL with a host and no userinfo. Redirects are refused rather than followed, so the `Authorization` header cannot be walked to another origin and a decision cannot be sourced from a host nobody configured.
+**The `pdp_url` argument as an SSRF primitive.** A model-supplied endpoint must be an absolute `http`/`https` URL with a host and no userinfo. `AUTHZEN_PDP_TOKEN` is sent only to the origin of `AUTHZEN_PDP_URL`. Redirects are refused rather than followed, so the `Authorization` header cannot be walked to another origin and a decision cannot be sourced from a host nobody configured.
 
 **Resource exhaustion from a hostile PDP.** Responses are read through a byte cap (`AUTHZEN_PDP_MAX_RESPONSE_BYTES`), and every request is bounded by `AUTHZEN_PDP_TIMEOUT`.
 
