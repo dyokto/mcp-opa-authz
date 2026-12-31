@@ -58,7 +58,8 @@ Configuration (environment):
   AUTHZEN_PDP_URL                 Default Access Evaluation endpoint, e.g.
                                   http://localhost:8181/access/v1/evaluation
   AUTHZEN_PDP_TOKEN               Authorization header value. A value with no
-                                  scheme is sent as "Bearer <token>".
+                                  scheme is sent as "Bearer <token>". Sent only
+                                  to the origin of AUTHZEN_PDP_URL.
   AUTHZEN_PDP_TIMEOUT             Per-request timeout (default 10s).
   AUTHZEN_PDP_MAX_RESPONSE_BYTES  Response read limit (default 1048576).
   MCP_OPA_EVAL_TIMEOUT            Rego evaluation timeout (default 5s).

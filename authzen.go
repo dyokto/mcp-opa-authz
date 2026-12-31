@@ -369,9 +369,31 @@ func truncate(s string, n int) string {
 	return s[:n] + "… (truncated)"
 }
 
+// onConfiguredOrigin reports whether u has the scheme, host and port of
+// AUTHZEN_PDP_URL. pdp_url is a tool argument, so the token goes only to the
+// PDP the operator configured it for.
+func (c *pdpClient) onConfiguredOrigin(u *url.URL) bool {
+	cfg, err := url.Parse(c.cfg.PDPURL)
+	if err != nil || cfg.Host == "" {
+		return false
+	}
+	return u.Scheme == cfg.Scheme && strings.EqualFold(u.Hostname(), cfg.Hostname()) &&
+		effectivePort(u) == effectivePort(cfg)
+}
+
+func effectivePort(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if u.Scheme == "https" {
+		return "443"
+	}
+	return "80"
+}
+
 func (c *pdpClient) setAuth(req *http.Request) {
 	token := strings.TrimSpace(c.cfg.PDPToken)
-	if token == "" {
+	if token == "" || !c.onConfiguredOrigin(req.URL) {
 		return
 	}
 	// A value that already names its scheme is passed through: operators
@@ -403,7 +425,7 @@ func hasAuthScheme(token string) bool {
 func statusHint(code int) string {
 	switch code {
 	case http.StatusUnauthorized:
-		return fmt.Sprintf("\n\nnote: 401 means this MCP server failed to authenticate to the PDP, not that the subject was denied. Check %s.", envPDPToken)
+		return fmt.Sprintf("\n\nnote: 401 means this MCP server failed to authenticate to the PDP, not that the subject was denied. Check %s; it is only sent to the origin of %s.", envPDPToken, envPDPURL)
 	case http.StatusForbidden:
 		return fmt.Sprintf("\n\nnote: 403 means this MCP server is not permitted to query the PDP, not that the subject was denied. Check %s.", envPDPToken)
 	case http.StatusNotFound:
@@ -647,12 +669,10 @@ func (c *pdpClient) advertisedOrDefault(
 }
 
 // checkAdvertisedEndpoint holds an endpoint taken from PDP metadata to the
-// PDP's own origin. The configured token is sent with every call, and the
-// metadata document is whatever the PDP's host served at the well-known path
-// — often a gateway or a static file rather than the PDP. An endpoint on
-// another host, or plain http under an https PDP, would carry the token
-// somewhere the operator never configured it for. A deliberate cross-origin
-// endpoint can still be used by passing it as pdp_url.
+// PDP's own origin. The metadata document is whatever the PDP's host served at
+// the well-known path — often a gateway or a static file rather than the PDP.
+// A deliberate cross-origin endpoint can still be used by passing it as
+// pdp_url; the token is not sent there.
 func checkAdvertisedEndpoint(endpoint, root string) error {
 	if err := validatePDPURL(endpoint); err != nil {
 		return err
@@ -667,7 +687,7 @@ func checkAdvertisedEndpoint(endpoint, root string) error {
 	}
 	if !strings.EqualFold(e.Scheme, r.Scheme) || !strings.EqualFold(e.Host, r.Host) {
 		return fmt.Errorf("it is not on the PDP's origin %s://%s, and the PDP token is not "+
-			"sent to another origin; pass it as pdp_url to use it deliberately", r.Scheme, r.Host)
+			"sent to another origin; pass it as pdp_url to use it without the token", r.Scheme, r.Host)
 	}
 	return nil
 }

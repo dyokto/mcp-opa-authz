@@ -13,6 +13,7 @@ Time, JWT, UUID and random built-ins are kept, because real authorization polici
 The PDP client is restricted too:
 
 - `pdp_url` must be an absolute `http(s)` URL with a host and no userinfo.
+- `AUTHZEN_PDP_TOKEN` is sent only to the origin of `AUTHZEN_PDP_URL`, not to another host named in `pdp_url`.
 - Redirects are refused, so the `Authorization` header is never sent to another host.
 - Responses are read through a byte cap.
 - PDP error bodies are truncated before they reach the model's context.
