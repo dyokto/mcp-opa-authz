@@ -87,7 +87,7 @@ Reporting a vulnerability: see [SECURITY.md](./SECURITY.md).
 Each release has a checksum file signed with cosign and a CycloneDX SBOM per archive. The container image is not signed.
 
 ```bash
-TAG=v0.8.2
+TAG=v0.9.0
 gh release download "$TAG" -R dyokto/mcp-opa-authz -p '*-checksums.txt*'
 
 # The workflow that signed the release: dyokto/mcp-opa-authz for releases after

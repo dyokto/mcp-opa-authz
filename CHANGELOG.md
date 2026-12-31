@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [v0.9.0] - 2026-12-31
+
 ### Security
 
-- **`AUTHZEN_PDP_TOKEN` is sent only to the origin of `AUTHZEN_PDP_URL`.** It used to go to any host named in `pdp_url`. If you set the token without `AUTHZEN_PDP_URL`, set both.
+- **`AUTHZEN_PDP_TOKEN` is sent only to the origin of `AUTHZEN_PDP_URL`.** It used to go to any host named in `pdp_url`. If you set the token without `AUTHZEN_PDP_URL`, set both. (#116)
 
 ## [v0.8.2] - 2026-12-31
 
@@ -280,7 +282,8 @@ The first release since the `mcp-opa` / `mcp-authzen` merge. It brings the AuthZ
 
 First release after merging `0-draft/mcp-opa` and `0-draft/mcp-authzen` into one binary. Two tools, `evaluate_policy` and `authzen_evaluate`, over MCP stdio.
 
-[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/dyokto/mcp-opa-authz/compare/v0.9.0...HEAD
+[v0.9.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.2...v0.9.0
 [v0.8.2]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.1...v0.8.2
 [v0.8.1]: https://github.com/dyokto/mcp-opa-authz/compare/v0.8.0...v0.8.1
 [v0.8.0]: https://github.com/dyokto/mcp-opa-authz/compare/v0.7.0...v0.8.0
