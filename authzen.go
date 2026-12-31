@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -301,7 +302,11 @@ func (c *pdpClient) do(req *http.Request) ([]byte, error) {
 	// misbehaving or hostile endpoint cannot stream this process out of memory.
 	// One byte past the cap is read so that a body of exactly the cap is
 	// told apart from a longer one that was cut.
-	raw, err := io.ReadAll(io.LimitReader(res.Body, c.cfg.PDPMaxBytes+1))
+	readLimit := c.cfg.PDPMaxBytes
+	if readLimit < math.MaxInt64 {
+		readLimit++
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, readLimit))
 	if err != nil {
 		return nil, pdpErrorf("failed to read PDP response: %v", err)
 	}

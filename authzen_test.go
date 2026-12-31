@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -218,6 +219,23 @@ func TestDo_AcceptsResponseAtExactLimit(t *testing.T) {
 	var out evaluationResponse
 	if _, err := client.postJSON(context.Background(), cfg.PDPURL, evaluationRequest{}, &out); err != nil {
 		t.Fatalf("a body of exactly %d bytes was rejected: %v", len(body), err)
+	}
+	if out.Decision == nil || !*out.Decision {
+		t.Fatalf("decision = %v, want true", out.Decision)
+	}
+}
+
+// The setting accepts any positive int64, so reading one byte past the cap must
+// not overflow into a negative limit that reads every body as empty.
+func TestDo_AcceptsMaxInt64Limit(t *testing.T) {
+	pdp, _ := rawPDP(t, http.StatusOK, `{"decision":true}`)
+	cfg, _ := clientFor(pdp.URL, pathEvaluation)
+	cfg.PDPMaxBytes = math.MaxInt64
+	client := newPDPClient(cfg)
+
+	var out evaluationResponse
+	if _, err := client.postJSON(context.Background(), cfg.PDPURL, evaluationRequest{}, &out); err != nil {
+		t.Fatalf("a valid body was rejected: %v", err)
 	}
 	if out.Decision == nil || !*out.Decision {
 		t.Fatalf("decision = %v, want true", out.Decision)
